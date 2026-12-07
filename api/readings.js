@@ -2,6 +2,7 @@
 //   GET            -> { catalog, rows (summary), readings (latest 300) }
 //   GET ?id=...    -> { readings }  (ei row er shob reading, diagram er jonno)
 //   POST           -> { location, sensor, value, humidity? }  (browser ba device (ESP32) theke reading pathao)
+//   POST {action:'delete', ids:[...]} -> ekadhik row ek shathe muchhe fela
 //   DELETE ?id=... -> summary row muchhe fela
 // Storage: Vercel Redis (REDIS_URL). Na thakle memory (temporary).
 const { createClient } = require('redis');
@@ -123,10 +124,18 @@ module.exports = async (req, res) => {
     const s = await store();
     if (req.method === 'GET') {
       if (req.query && req.query.id) return res.status(200).json({ readings: await s.readsFor(String(req.query.id)) });
-      return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows: await s.rows(), readings: await s.reads() });
+      const rows = await s.rows();
+      const alive = new Set(rows.map((x) => x.id));
+      const readings = (await s.reads()).filter((rd) => alive.has(keyOf(rd.location, rd.sensor)));
+      return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows, readings });
     }
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+      if (b.action === 'delete') {
+        const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).slice(0, 2000);
+        for (const id of ids) await s.del(id);
+        return res.status(200).json({ ok: true, deleted: ids.length });
+      }
       const location = String(b.location || '').trim().slice(0, 80);
       const sensor = String(b.sensor || '').trim();
       const cat = CATALOG.find((c) => c.id === sensor);
