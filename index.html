@@ -16,18 +16,21 @@ h1{margin:0 0 4px;font-size:26px} .sub{color:var(--muted);margin-bottom:20px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
 .card h2{margin:0 0 12px;font-size:16px}
 .fields{display:grid;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
 input,select{width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:14px}
 select option{background:var(--card);color:var(--text)}
 button{padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:#06201f;font-weight:600;cursor:pointer;font-size:14px}
 button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
-.aqi{text-align:center;padding:22px 10px;border-radius:12px;color:#fff;transition:background .3s}
-.aqi b{font-size:44px;display:block;line-height:1.1}
+button.stop{background:#dc2626;color:#fff}
+.aqi{text-align:center;padding:20px 10px;border-radius:12px;color:#fff;transition:background .3s}
+.aqi b{font-size:42px;display:block;line-height:1.1}
 .msg{color:var(--muted);font-size:13px;margin-top:8px}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:8px 8px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th,td{padding:8px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
 th{color:var(--muted);font-weight:600}
 td.num{text-align:right}
+tr.sel td{background:rgba(14,165,164,.13)}
 .wrap{overflow-x:auto}
 .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -40,30 +43,48 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 <body>
 <main>
   <h1>🌿 OxyTrack</h1>
-  <div class="sub">Sensor select koro, reading dao, summary ar trend dekho.</div>
+  <div class="sub">Sensor select koro, Start sensing chapo – value nijei database e save hobe ar diagram ankbe.</div>
   <div class="warn" id="warn">Database connect kora nai – data temporary.</div>
 
   <div class="grid">
     <div class="card">
-      <h2>Add reading</h2>
+      <h2>Sensing</h2>
       <div class="fields">
         <div><label>Location</label><input id="loc" placeholder="e.g. Lab Room 2"></div>
         <div><label>Connected sensor</label><select id="sensor"></select></div>
-        <div><label id="valLabel">Reading value</label><input id="value" type="number" step="any"></div>
-        <div id="humWrap" style="display:none"><label>Humidity (%)</label><input id="humidity" type="number" step="any" min="0" max="100"></div>
       </div>
-      <p style="margin:14px 0 0"><button id="save">Save reading</button></p>
-      <div class="msg" id="err"></div>
-      <details><summary>Device (ESP32) theke data pathabe kibhabe?</summary>
-        <p class="msg">Device theke ei address e JSON POST korlei reading save hobe ar summary auto update hobe:</p>
+      <div class="msg" id="hint"></div>
+      <p style="margin:14px 0 0;display:flex;gap:8px">
+        <button id="start">▶ Start sensing</button>
+        <button id="stop" class="stop" style="display:none">■ Stop</button>
+      </p>
+      <div class="msg" id="sStatus"></div>
+
+      <details><summary>Device settings</summary>
+        <div class="two" style="margin-top:10px">
+          <div><label>Baud rate</label><input id="baud" type="number" value="115200"></div>
+          <div><label>Save every (sec)</label><input id="every" type="number" min="1" value="5"></div>
+        </div>
+        <p class="msg">Board (Arduino/ESP32) USB diye computer e lagao, ar Serial e protibar ekta line e value pathao, jemon <code>412.5</code>. DHT11 e <code>29.4,78</code> (temperature,humidity).</p>
+      </details>
+      <details><summary>Test reading (device chhara)</summary>
+        <div class="two" style="margin-top:10px">
+          <div><label>Value</label><input id="mval" type="number" step="any"></div>
+          <div id="mhumWrap" style="display:none"><label>Humidity (%)</label><input id="mhum" type="number" step="any"></div>
+        </div>
+        <p style="margin:10px 0 0"><button class="ghost" id="msave">Save test reading</button></p>
+      </details>
+      <details><summary>Wi-Fi (ESP32 direct) hole</summary>
+        <p class="msg">Ei address e JSON POST korlei save hobe:</p>
         <pre id="snip"></pre>
       </details>
     </div>
-    <div class="card">
+
+    <div class="card" id="chartCard">
       <h2>Latest reading</h2>
       <div class="aqi" id="result" style="background:#64748b"><b id="rVal">--</b><span id="rCat">Kono reading nai</span></div>
-      <h2 style="margin-top:18px" id="chartTitle">Trend</h2>
-      <svg id="chart" viewBox="0 0 400 130" width="100%" style="display:block"></svg>
+      <h2 style="margin-top:18px" id="chartTitle">Diagram</h2>
+      <svg id="chart" viewBox="0 0 400 150" width="100%" style="display:block"></svg>
     </div>
   </div>
 
@@ -78,94 +99,248 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
       <tbody id="sRows"><tr><td colspan="9" class="msg">Loading…</td></tr></tbody>
     </table></div>
     <div class="msg" id="sCount"></div>
+    <div class="msg">📈 e click korle oi row er diagram upore dekhabe.</div>
   </div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SC = {Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626',Hazardous:'#7f1d1d'};
-let catalog = [], rows = [], reads = [];
-const unitOf = (id) => (catalog.find((c) => c.id === id) || {}).unit || '';
+const SENSORS = [
+  {id:'MQ-135', label:'MQ-135 (Air Quality / CO₂, NH₃, benzene)', unit:'ppm', preheat:180, measures:'air quality (CO₂, NH₃, benzene)'},
+  {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ppm', preheat:180, measures:'LPG / natural gas'},
+  {id:'MQ-7', label:'MQ-7 (Carbon Monoxide)', unit:'ppm', preheat:180, measures:'carbon monoxide'},
+  {id:'MQ-8', label:'MQ-8 (Hydrogen)', unit:'ppm', preheat:180, measures:'hydrogen'},
+  {id:'MH-Z19B', label:'MH-Z19B (NDIR CO₂)', unit:'ppm', preheat:180, measures:'CO₂ (NDIR)'},
+  {id:'DHT11', label:'DHT11 (Temperature & Humidity)', unit:'°C', preheat:2, measures:'temperature & humidity'},
+];
+const sensorOf = (id) => SENSORS.find((s) => s.id === id) || SENSORS[0];
+const rowId = (loc, sensor) => loc.trim().toLowerCase() + '|' + sensor;
 const f2 = (v, u) => (v == null ? '–' : Number(v).toFixed(2) + ' ' + u);
+const fmtT = (t) => new Date(t).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
 
+let rows = [], reads = [], session = null;
+const chart = { id: null, pts: [] };
+
+$('sensor').innerHTML = SENSORS.map((s) => '<option value="'+esc(s.id)+'">'+esc(s.label)+'</option>').join('');
 $('snip').textContent = 'POST ' + window.location.origin + '/api/sensors\nContent-Type: application/json\n\n'
   + '{"location":"Lab Room 2","sensor":"MQ-135","value":14.2}\n\n'
-  + 'DHT11 hole:\n{"location":"Lab Room 2","sensor":"DHT11","value":29.4,"humidity":78}\n\n'
-  + 'sensor naam: MQ-135, MQ-5, MQ-7, MQ-8, MH-Z19B, DHT11';
+  + 'DHT11 hole:\n{"location":"Lab Room 2","sensor":"DHT11","value":29.4,"humidity":78}';
 
 function onSensor(){
-  const id = $('sensor').value, u = unitOf(id);
-  $('valLabel').textContent = id === 'DHT11' ? 'Temperature (' + u + ')' : 'Reading value (' + u + ')';
-  $('humWrap').style.display = id === 'DHT11' ? 'block' : 'none';
-  drawChart();
+  const s = sensorOf($('sensor').value);
+  $('hint').innerHTML = 'Preheat time: <b>' + s.preheat + 's</b> · measures <b>' + esc(s.measures) + '</b>';
+  $('mhumWrap').style.display = s.id === 'DHT11' ? 'block' : 'none';
 }
-function showResult(rd){
-  $('rVal').textContent = rd ? Number(rd.value).toFixed(2) + ' ' + rd.unit : '--';
-  $('rCat').textContent = rd ? rd.status + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai';
-  $('result').style.background = rd ? (SC[rd.status] || '#64748b') : '#64748b';
+$('sensor').onchange = onSensor; onSensor();
+
+/* ---------- result box ---------- */
+function showResult(rd, text){
+  $('rVal').textContent = rd ? Number(rd.value).toFixed(2) + ' ' + (rd.unit || '') : '--';
+  $('rCat').textContent = text || (rd ? rd.status + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai');
+  $('result').style.background = rd && rd.status ? (SC[rd.status] || '#64748b') : '#64748b';
 }
+
+/* ---------- diagram ---------- */
+const note = (t) => '<text x="200" y="75" text-anchor="middle" fill="#91a0b3" font-size="12">' + t + '</text>';
 function drawChart(){
-  const sel = $('sensor').value, loc = $('loc').value.trim().toLowerCase();
-  $('chartTitle').textContent = 'Trend – ' + (sel || '');
-  const pts = reads.filter(r => r.sensor === sel && (!loc || r.location.toLowerCase() === loc)).slice(0,30).reverse();
-  const svg = $('chart');
-  if(pts.length < 2){ svg.innerHTML = '<text x="200" y="65" text-anchor="middle" fill="#91a0b3" font-size="12">Ei sensor er kom pokkhe 2ta reading lagbe</text>'; return; }
-  const vals = pts.map(p => p.value), lo = Math.min(...vals), hi = Math.max(...vals), range = (hi - lo) || 1;
-  const xy = pts.map((p,i) => [30 + i*(360/(pts.length-1)), 112 - ((p.value-lo)/range)*92]);
-  svg.innerHTML = '<text x="2" y="14" fill="#91a0b3" font-size="10">'+hi.toFixed(1)+'</text><text x="2" y="124" fill="#91a0b3" font-size="10">'+lo.toFixed(1)+'</text>'
-    + '<polyline fill="none" stroke="#0ea5a4" stroke-width="2" points="'+xy.map(p=>p.join(',')).join(' ')+'"/>'
-    + xy.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+(SC[pts[i].status]||'#64748b')+'"/>').join('');
+  const svg = $('chart'), row = rows.find((r) => r.id === chart.id);
+  if(!chart.id){ $('chartTitle').textContent = 'Diagram'; svg.innerHTML = note('Table theke kono row er 📈 e click koro'); return; }
+  $('chartTitle').textContent = 'Diagram – ' + (row ? row.location + ' · ' + row.sensor : chart.id);
+  const pts = chart.pts.slice(-200);
+  if(pts.length >= 2){
+    const vals = pts.map((p) => p.value), lo = Math.min(...vals), hi = Math.max(...vals), range = (hi - lo) || 1;
+    const X = (i) => 36 + i * (356 / (pts.length - 1)), Y = (v) => 118 - ((v - lo) / range) * 92;
+    let s = '<text x="2" y="26" fill="#91a0b3" font-size="10">' + hi.toFixed(1) + '</text><text x="2" y="121" fill="#91a0b3" font-size="10">' + lo.toFixed(1) + '</text>'
+      + '<polyline fill="none" stroke="#0ea5a4" stroke-width="2" points="' + pts.map((p, i) => X(i).toFixed(1) + ',' + Y(p.value).toFixed(1)).join(' ') + '"/>';
+    if(pts.length <= 60) s += pts.map((p, i) => '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.value).toFixed(1) + '" r="3.5" fill="' + (SC[p.status] || '#64748b') + '"><title>' + Number(p.value).toFixed(2) + ' ' + esc(p.unit || '') + ' – ' + fmtT(p.t) + '</title></circle>').join('');
+    s += '<text x="36" y="144" fill="#91a0b3" font-size="10">' + fmtT(pts[0].t) + '</text><text x="392" y="144" text-anchor="end" fill="#91a0b3" font-size="10">' + fmtT(pts[pts.length - 1].t) + '</text>'
+      + '<text x="392" y="12" text-anchor="end" fill="#91a0b3" font-size="10">' + pts.length + ' readings (' + esc(pts[0].unit || '') + ')</text>';
+    svg.innerHTML = s;
+  } else if(row && row.max != null){
+    const bars = [['Min', row.min], ['Average', row.avg], ['Max', row.max]];
+    const top = Math.max(...bars.map((b) => b[1])) || 1;
+    svg.innerHTML = bars.map((b, i) => {
+      const h = Math.max(2, (b[1] / top) * 80), x = 60 + i * 110;
+      return '<rect x="' + x + '" y="' + (110 - h) + '" width="70" height="' + h + '" rx="4" fill="#0ea5a4" opacity="' + (i === 1 ? 1 : .6) + '"/>'
+        + '<text x="' + (x + 35) + '" y="' + (104 - h) + '" text-anchor="middle" fill="#91a0b3" font-size="11">' + Number(b[1]).toFixed(2) + '</text>'
+        + '<text x="' + (x + 35) + '" y="126" text-anchor="middle" fill="#91a0b3" font-size="11">' + b[0] + '</text>';
+    }).join('') + '<text x="200" y="145" text-anchor="middle" fill="#91a0b3" font-size="10">Ei row er alada reading save kora nai – shudhu summary dekhacchi (' + esc(row.unit) + ')</text>';
+  } else svg.innerHTML = note('Ei row er kono reading nai');
 }
+async function fetchChartPts(){
+  if(!chart.id) return;
+  const id = chart.id;
+  try{
+    const r = await fetch('/api/sensors?id=' + encodeURIComponent(id)); const j = await r.json();
+    if(r.ok && chart.id === id) chart.pts = j.readings.slice().reverse();
+  }catch(e){}
+}
+async function openChart(id, scroll){
+  chart.id = id; chart.pts = [];
+  drawChart(); renderRows();
+  await fetchChartPts();
+  drawChart();
+  if(scroll) $('chartCard').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+/* ---------- summary table ---------- */
 function renderRows(){
   const q = $('sSearch').value.toLowerCase(), f = $('sFilter').value;
-  const list = rows.filter(r => (!f || r.sensor === f) && (!q || r.location.toLowerCase().includes(q)))
-    .sort((a,b) => a.location.localeCompare(b.location) || a.sensor.localeCompare(b.sensor));
-  $('sRows').innerHTML = list.length ? list.map(r =>
-    '<tr><td>'+esc(r.location)+'</td><td><b>'+esc(r.sensor)+'</b></td>'
-    +'<td class="num">'+f2(r.min,r.unit)+'</td><td class="num">'+f2(r.max,r.unit)+'</td><td class="num">'+f2(r.avg,r.unit)+'</td>'
-    +'<td class="num">'+(r.humidity==null?'—':Number(r.humidity).toFixed(1)+'%')+'</td><td class="num">'+r.samples+'</td>'
-    +'<td><span class="badge" style="background:'+(SC[r.status]||'#64748b')+'">'+esc(r.status)+'</span></td>'
-    +'<td><button class="ghost" data-del="'+esc(r.id)+'" style="padding:3px 9px">✕</button></td></tr>'
+  const list = rows.filter((r) => (!f || r.sensor === f) && (!q || r.location.toLowerCase().includes(q)))
+    .sort((a, b) => a.location.localeCompare(b.location) || a.sensor.localeCompare(b.sensor));
+  $('sRows').innerHTML = list.length ? list.map((r) =>
+    '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td>' + esc(r.location) + '</td><td><b>' + esc(r.sensor) + '</b></td>'
+    + '<td class="num">' + f2(r.min, r.unit) + '</td><td class="num">' + f2(r.max, r.unit) + '</td><td class="num">' + f2(r.avg, r.unit) + '</td>'
+    + '<td class="num">' + (r.humidity == null ? '—' : Number(r.humidity).toFixed(1) + '%') + '</td><td class="num">' + r.samples + '</td>'
+    + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span></td>'
+    + '<td style="white-space:nowrap"><button class="ghost" data-view="' + esc(r.id) + '" style="padding:3px 9px" title="Diagram dekho">📈</button> '
+    + '<button class="ghost" data-del="' + esc(r.id) + '" style="padding:3px 9px" title="Muchhe felo">✕</button></td></tr>'
   ).join('') : '<tr><td colspan="9" class="msg">Kichu paoa jay nai.</td></tr>';
   $('sCount').textContent = list.length + ' / ' + rows.length + ' row';
 }
+$('sSearch').oninput = renderRows;
+$('sFilter').onchange = renderRows;
+$('sRows').onclick = async (e) => {
+  const d = e.target.dataset || {};
+  if(d.view) return openChart(d.view, true);
+  if(d.del){
+    if(!confirm('Ei row ar tar shob reading muchhbe?')) return;
+    await fetch('/api/sensors?id=' + encodeURIComponent(d.del), {method:'DELETE'});
+    if(chart.id === d.del){ chart.id = null; chart.pts = []; }
+    load();
+  }
+};
+
+/* ---------- load from server ---------- */
 async function load(){
   try{
     const r = await fetch('/api/sensors'); const j = await r.json();
     if(!r.ok) throw new Error(j.error);
-    catalog = j.catalog; rows = j.rows; reads = j.readings;
+    rows = j.rows; reads = j.readings;
     $('warn').style.display = j.persistent ? 'none' : 'block';
-    if($('sensor').options.length !== catalog.length){
-      $('sensor').innerHTML = catalog.map(c => '<option value="'+esc(c.id)+'">'+esc(c.label)+'</option>').join('');
-      onSensor();
-    }
     const cur = $('sFilter').value;
-    $('sFilter').innerHTML = '<option value="">Shob sensor</option>' + [...new Set(rows.map(r=>r.sensor))].sort().map(s=>'<option'+(s===cur?' selected':'')+'>'+esc(s)+'</option>').join('');
-    renderRows(); showResult(reads[0] || null); drawChart();
-  }catch(e){ $('sRows').innerHTML = '<tr><td colspan="9" class="msg">Load hoy nai: '+esc(e.message)+'</td></tr>'; }
+    $('sFilter').innerHTML = '<option value="">Shob sensor</option>' + [...new Set(rows.map((x) => x.sensor))].sort().map((s) => '<option' + (s === cur ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
+    if(!session) showResult(reads[0] || null);
+    if(!chart.id && reads[0]) chart.id = rowId(reads[0].location, reads[0].sensor);
+    if(!session) await fetchChartPts();
+    renderRows(); drawChart();
+  }catch(e){ $('sRows').innerHTML = '<tr><td colspan="9" class="msg">Load hoy nai: ' + esc(e.message) + ' (api/sensors.js GitHub e update kora ache to?)</td></tr>'; }
 }
-$('sensor').onchange = onSensor;
-$('loc').oninput = drawChart;
-$('sSearch').oninput = renderRows;
-$('sFilter').onchange = renderRows;
-$('save').onclick = async () => {
-  $('err').textContent = '';
+
+/* ---------- save one reading ---------- */
+async function postReading(loc, sensor, value, humidity){
+  const r = await fetch('/api/sensors', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({location:loc, sensor, value, humidity})});
+  const j = await r.json();
+  if(!r.ok) throw new Error(j.error);
+  const i = rows.findIndex((x) => x.id === j.row.id);
+  if(i >= 0) rows[i] = j.row; else rows.push(j.row);
+  reads.unshift(j.reading);
+  if(chart.id === j.row.id) chart.pts.push(j.reading);
+  renderRows(); drawChart();
+  return j;
+}
+$('msave').onclick = async () => {
+  const loc = $('loc').value.trim(), sid = $('sensor').value;
+  if(!loc) return setMsg('Age Location dao');
   try{
-    const r = await fetch('/api/sensors',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({location:$('loc').value,sensor:$('sensor').value,value:$('value').value,humidity:$('humidity').value})});
-    const j = await r.json();
-    if(!r.ok) throw new Error(j.error);
-    $('value').value = ''; $('humidity').value = '';
-    load();
-  }catch(e){ $('err').textContent = e.message; }
+    const j = await postReading(loc, sid, $('mval').value, $('mhum').value);
+    chart.id = j.row.id; await fetchChartPts();
+    $('mval').value = ''; $('mhum').value = '';
+    showResult(j.reading); drawChart(); renderRows(); setMsg('Save hoyeche ✔');
+  }catch(e){ setMsg(e.message); }
 };
-$('sRows').onclick = async (e) => {
-  const id = e.target.dataset && e.target.dataset.del;
-  if(!id || !confirm('Ei row ta muchhbe?')) return;
-  await fetch('/api/sensors?id='+encodeURIComponent(id),{method:'DELETE'}); load();
+function setMsg(t){ $('sStatus').textContent = t; }
+
+/* ---------- live sensing (USB serial) ---------- */
+function parseLine(line){
+  let value = null, humidity = null;
+  if(line[0] === '{'){
+    try{
+      const j = JSON.parse(line);
+      value = Number(j.value ?? j.temp ?? j.temperature ?? j.ppm);
+      humidity = j.humidity != null ? Number(j.humidity) : (j.hum != null ? Number(j.hum) : null);
+    }catch(e){ return null; }
+  } else {
+    const n = line.replace(/[A-Za-z][\w\-]*\s*[:=]/g, ' ').match(/-?\d+(?:\.\d+)?/g) || [];
+    if(!n.length) return null;
+    value = Number(n[0]); humidity = n[1] != null ? Number(n[1]) : null;
+  }
+  if(value == null || !isFinite(value)) return null;
+  return { value, humidity: humidity != null && isFinite(humidity) ? humidity : null };
+}
+function setRunning(on){
+  $('start').style.display = on ? 'none' : '';
+  $('stop').style.display = on ? '' : 'none';
+  $('loc').disabled = on; $('sensor').disabled = on;
+}
+function preheatLeft(s){ return Math.max(0, Math.ceil(s.preheat - (Date.now() - s.t0) / 1000)); }
+function tick(){
+  const s = session; if(!s) return;
+  const left = preheatLeft(s), idle = (Date.now() - s.lastLine) / 1000;
+  let t = left > 0 ? 'Preheating… ' + left + 's (ei somoy reading save hobe na)' : 'Sensing… ' + s.saved + 'ta reading save hoyeche';
+  if(idle > 6) t += ' – ⚠ device theke data ashche na';
+  setMsg(t);
+  if(s.live) showResult({value:s.live.value, unit:s.unit, status:left > 0 ? '' : s.status},
+    left > 0 ? 'Preheating… ' + left + 's' : (s.status ? s.status + ' · ' : '') + 'live · ' + s.sid + ' @ ' + s.loc);
+}
+async function onLine(s, line){
+  const p = parseLine(line);
+  if(!p) return;
+  s.live = p; s.lastLine = Date.now();
+  if(preheatLeft(s) > 0) return;
+  const every = (Number($('every').value) || 5) * 1000;
+  if(s.busy || Date.now() - s.last < every) return;
+  s.busy = true; s.last = Date.now();
+  try{
+    const j = await postReading(s.loc, s.sid, p.value, s.sid === 'DHT11' ? p.humidity : null);
+    s.saved++; s.status = j.reading.status;
+  }catch(e){ setMsg('Save hoy nai: ' + e.message); }
+  s.busy = false;
+}
+async function readLoop(s){
+  const dec = new TextDecoderStream();
+  const closed = s.port.readable.pipeTo(dec.writable).catch(() => {});
+  s.reader = dec.readable.getReader();
+  let buf = '';
+  try{
+    while(true){
+      const {value, done} = await s.reader.read();
+      if(done) break;
+      buf += value;
+      let i;
+      while((i = buf.indexOf('\n')) >= 0){ const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if(line) onLine(s, line); }
+    }
+  }catch(e){ if(!s.stop) setMsg('Device disconnected: ' + e.message); }
+  try{ await s.reader.cancel(); }catch(e){}
+  await closed;
+  try{ await s.port.close(); }catch(e){}
+  clearInterval(s.timer);
+  const saved = s.saved;
+  session = null; setRunning(false);
+  setMsg('Stop hoyeche. ' + saved + 'ta reading save hoyeche.');
+  load();
+}
+$('start').onclick = async () => {
+  const loc = $('loc').value.trim(), sid = $('sensor').value;
+  if(!loc) return setMsg('Age Location dao');
+  if(!('serial' in navigator)) return setMsg('Ei browser e USB serial cholbe na. Computer e Chrome ba Edge e kholo. (Wi-Fi/ESP32 hole "Wi-Fi" option dekho)');
+  let port;
+  try{
+    port = await navigator.serial.requestPort();
+    await port.open({baudRate: Number($('baud').value) || 115200});
+  }catch(e){ return setMsg('Port khola jay nai: ' + e.message); }
+  const sens = sensorOf(sid);
+  session = {port, sid, loc, unit:sens.unit, preheat:sens.preheat, t0:Date.now(), lastLine:Date.now(), last:0, saved:0, busy:false, stop:false, live:null, status:''};
+  setRunning(true);
+  openChart(rowId(loc, sid), false);
+  session.timer = setInterval(tick, 1000); tick();
+  readLoop(session);
 };
+$('stop').onclick = () => { if(session){ session.stop = true; try{ session.reader.cancel(); }catch(e){} } };
+
 load();
-setInterval(() => { if(!document.hidden) load(); }, 10000);
+setInterval(() => { if(!document.hidden && !session) load(); }, 10000);
 </script>
 </body>
 </html>
