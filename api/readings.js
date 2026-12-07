@@ -1,11 +1,66 @@
-// Vercel Serverless Function: /api/readings  (GET, POST, DELETE)
-// Storage: Vercel Redis (env var: REDIS_URL). Na thakle memory te rakhe (temporary).
+// Vercel Serverless Function: /api/sensors
+//   GET            -> { catalog, rows (summary), readings (latest 300) }
+//   POST           -> { location, sensor, value, humidity? }  (browser ba device (ESP32) theke reading pathao)
+//   DELETE ?id=... -> summary row muchhe fela
+// Storage: Vercel Redis (REDIS_URL). Na thakle memory (temporary).
 const { createClient } = require('redis');
 
-const KEY = 'oxytrack:readings';
-const mem = globalThis.__mem || (globalThis.__mem = []);
-let client = globalThis.__redis;
+const P = 'oxytrack:';
+const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors';
 
+const CATALOG = [
+  { id: 'MQ-135', label: 'MQ-135 (Air Quality / CO₂, NH₃, benzene)', unit: 'ppm' },
+  { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas)', unit: 'ppm' },
+  { id: 'MQ-7', label: 'MQ-7 (Carbon Monoxide)', unit: 'ppm' },
+  { id: 'MQ-8', label: 'MQ-8 (Hydrogen)', unit: 'ppm' },
+  { id: 'MH-Z19B', label: 'MH-Z19B (NDIR CO₂)', unit: 'ppm' },
+  { id: 'DHT11', label: 'DHT11 (Temperature & Humidity)', unit: '°C' },
+];
+
+// Status limits: [maxValue, status]. Value ei maan er moddhe hole oi status. Shob peri gele LAST.
+const LIMITS = {
+  'MQ-135': [[50, 'Excellent'], [100, 'Good'], [200, 'Moderate'], [500, 'Unhealthy']],
+  'MQ-5': [[200, 'Safe'], [1000, 'Moderate'], [5000, 'Unhealthy']],
+  'MQ-7': [[9, 'Safe'], [35, 'Moderate'], [100, 'Unhealthy']],
+  'MQ-8': [[100, 'Safe'], [1000, 'Moderate'], [10000, 'Unhealthy']],
+  'MH-Z19B': [[1000, 'Good'], [1500, 'Moderate'], [2500, 'Unhealthy']],
+  'DHT11': [[15, 'Cold'], [25, 'Comfortable'], [35, 'Warm']],
+};
+const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MQ-8': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
+const statusFor = (sensor, v) => { for (const [m, s] of LIMITS[sensor]) if (v <= m) return s; return LAST[sensor]; };
+
+const keyOf = (loc, sensor) => String(loc).trim().toLowerCase() + '|' + sensor;
+const num = (v) => (v === '' || v == null || !isFinite(Number(v)) ? null : Number(v));
+const norm = (x) => ({
+  id: keyOf(x.location, x.sensor), location: x.location, sensor: x.sensor, unit: x.unit || 'ppm',
+  min: x.min ?? null, max: x.max ?? null, avg: x.avg ?? null, humidity: x.humidity ?? null,
+  samples: x.samples || 0, hn: x.hn ?? (x.humidity != null ? x.samples || 0 : 0), status: x.status || '',
+});
+
+// [location, sensor, unit, min, max, avg, humidity, samples, status]
+const RAW = [
+  ['text-X', 'MH-Z19B', 'ppm', 620.00, 782.00, 662.53, null, 53, 'Good'],
+  ['test-11', 'MQ-7', 'ppm', 0.06, 0.09, 0.07, null, 52, 'Safe'],
+  ['Test-12', 'MQ-5', 'ppm', 1.20, 2.01, 1.55, null, 18, 'Safe'],
+  ['test-13', 'MQ-8', 'ppm', 0.82, 1.42, 1.09, null, 90, 'Safe'],
+  ['test16', 'DHT11', '°C', 31.80, 31.80, 31.80, 79.0, 2, 'Warm'],
+  ['test17', 'DHT11', '°C', 31.80, 31.80, 31.80, 79.0, 6, 'Warm'],
+  ['JULY 6 HALL(ROOM-514)', 'MH-Z19B', 'ppm', 576.00, 630.00, 610.42, null, 101, 'Good'],
+  ['JULY 6 HALL(ROOM-514)', 'MQ-5', 'ppm', 20.31, 39.62, 30.90, null, 101, 'Safe'],
+  ['JULY 6 HALL(ROOM-514_Eve.))', 'MQ-7', 'ppm', 0.45, 0.84, 0.56, null, 100, 'Safe'],
+  ['JULY 6 HALL(ROOM-514_Eve.))', 'MQ-8', 'ppm', 4.92, 10.18, 7.01, null, 100, 'Safe'],
+  ['JULY 6 HALL(ROOM-514_Eve.))', 'MQ-135', 'ppm', 241.49, 445.21, 335.04, null, 105, 'Unhealthy'],
+  ['JULY 6 HALL(ROOM-514_Eve.))', 'DHT11', '°C', 30.80, 31.80, 31.33, 83.2, 107, 'Warm'],
+  ['Tea stall', 'DHT11', '°C', 29.30, 29.80, 29.43, 95.7, 101, 'Warm'],
+  ['Tea stall', 'MQ-135', 'ppm', 8.56, 24.52, 14.16, null, 106, 'Excellent'],
+  ['Tea stall', 'MQ-5', 'ppm', 3.52, 16.97, 8.04, null, 54, 'Safe'],
+  ['Tea stall', 'MQ-7', 'ppm', 0.24, 0.32, 0.28, null, 10, 'Safe'],
+  ['Tea stall', 'MH-Z19B', 'ppm', 725.00, 826.00, 787.71, null, 24, 'Good'],
+  ['july 6 hall', 'MH-Z19B', 'ppm', 600.00, 793.00, 660.34, null, 228, 'Good'],
+];
+const SEED = RAW.map((r) => norm({ location: r[0], sensor: r[1], unit: r[2], min: r[3], max: r[4], avg: r[5], humidity: r[6], samples: r[7], status: r[8] }));
+
+let client = globalThis.__redis;
 async function getRedis() {
   if (!process.env.REDIS_URL) return null;
   if (!client) {
@@ -17,57 +72,80 @@ async function getRedis() {
   return client;
 }
 
-// US EPA AQI breakpoints [cLow, cHigh, iLow, iHigh]
-const BP = {
-  pm25: [[0,9,0,50],[9.1,35.4,51,100],[35.5,55.4,101,150],[55.5,125.4,151,200],[125.5,225.4,201,300],[225.5,325.4,301,500]],
-  pm10: [[0,54,0,50],[55,154,51,100],[155,254,101,150],[255,354,151,200],[355,424,201,300],[425,604,301,500]],
-};
-function sub(c, table) {
-  if (c == null) return null;
-  for (const [cl, ch, il, ih] of table) {
-    if (c <= ch) return Math.round(((ih - il) / (ch - cl)) * (Math.max(c, cl) - cl) + il);
+const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [] });
+
+async function store() {
+  const r = await getRedis();
+  if (!r) {
+    if (!mem.rows) { mem.rows = {}; SEED.forEach((x) => (mem.rows[x.id] = { ...x })); }
+    return {
+      persistent: false,
+      rows: async () => Object.values(mem.rows),
+      get: async (id) => mem.rows[id] || null,
+      set: async (row) => { mem.rows[row.id] = row; },
+      del: async (id) => { delete mem.rows[id]; },
+      push: async (rd) => { mem.reads.unshift(rd); mem.reads.length = Math.min(mem.reads.length, 1000); },
+      reads: async () => mem.reads.slice(0, 300),
+    };
   }
-  return 500;
+  if (!(await r.exists(FLAG))) {
+    // prothombar: ager version er data (OLD) thakle seta nao, nahole SEED
+    let rows = SEED;
+    try { const old = await r.get(OLD); if (old) rows = JSON.parse(old); } catch (e) {}
+    for (const x of rows) { const n = norm(x); await r.hSet(ROWS, n.id, JSON.stringify(n)); }
+    await r.set(FLAG, '1');
+  }
+  return {
+    persistent: true,
+    rows: async () => Object.values(await r.hGetAll(ROWS)).map((s) => JSON.parse(s)),
+    get: async (id) => { const s = await r.hGet(ROWS, id); return s ? JSON.parse(s) : null; },
+    set: async (row) => { await r.hSet(ROWS, row.id, JSON.stringify(row)); },
+    del: async (id) => { await r.hDel(ROWS, id); },
+    push: async (rd) => { await r.lPush(READS, JSON.stringify(rd)); await r.lTrim(READS, 0, 999); },
+    reads: async () => (await r.lRange(READS, 0, 299)).map((s) => JSON.parse(s)),
+  };
 }
-function category(a) {
-  if (a <= 50) return 'Good';
-  if (a <= 100) return 'Moderate';
-  if (a <= 150) return 'Unhealthy for Sensitive Groups';
-  if (a <= 200) return 'Unhealthy';
-  if (a <= 300) return 'Very Unhealthy';
-  return 'Hazardous';
-}
-const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    const r = await getRedis();
+    const s = await store();
     if (req.method === 'GET') {
-      const list = r ? (await r.lRange(KEY, 0, 99)).map((x) => JSON.parse(x)) : mem.slice(0, 100);
-      return res.status(200).json({ persistent: !!r, readings: list });
+      return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows: await s.rows(), readings: await s.reads() });
     }
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-      const d = {
-        pm25: num(b.pm25), pm10: num(b.pm10), co: num(b.co), no2: num(b.no2),
-        so2: num(b.so2), o3: num(b.o3), temp: num(b.temp), humidity: num(b.humidity),
-      };
-      if (d.pm25 == null && d.pm10 == null)
-        return res.status(400).json({ error: 'PM2.5 ba PM10 ekta to dite hobe' });
-      const aqi = Math.max(sub(d.pm25, BP.pm25) ?? 0, sub(d.pm10, BP.pm10) ?? 0);
-      const rec = {
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-        time: new Date().toISOString(),
-        location: String(b.location || '').slice(0, 80),
-        ...d, aqi, category: category(aqi),
-      };
-      if (r) { await r.lPush(KEY, JSON.stringify(rec)); await r.lTrim(KEY, 0, 499); }
-      else { mem.unshift(rec); mem.length = Math.min(mem.length, 500); }
-      return res.status(201).json(rec);
+      const location = String(b.location || '').trim().slice(0, 80);
+      const sensor = String(b.sensor || '').trim();
+      const cat = CATALOG.find((c) => c.id === sensor);
+      const value = num(b.value);
+      if (!location) return res.status(400).json({ error: 'Location dite hobe' });
+      if (!cat) return res.status(400).json({ error: 'Sensor ta chena jay nai' });
+      if (value == null) return res.status(400).json({ error: 'Reading value dite hobe' });
+      const hum = sensor === 'DHT11' ? num(b.humidity) : null;
+
+      const id = keyOf(location, sensor);
+      const old = await s.get(id);
+      let row;
+      if (!old) {
+        row = { id, location, sensor, unit: cat.unit, min: value, max: value, avg: value, humidity: hum, samples: 1, hn: hum != null ? 1 : 0, status: '' };
+      } else {
+        const n = old.samples || 0;
+        row = { ...old, min: Math.min(old.min ?? value, value), max: Math.max(old.max ?? value, value), avg: ((old.avg ?? value) * n + value) / (n + 1), samples: n + 1 };
+        if (hum != null) {
+          const hn = old.hn || 0;
+          row.humidity = ((old.humidity || 0) * hn + hum) / (hn + 1);
+          row.hn = hn + 1;
+        }
+      }
+      row.status = statusFor(sensor, row.avg);
+      await s.set(row);
+      const reading = { t: new Date().toISOString(), location: row.location, sensor, unit: cat.unit, value, humidity: hum, status: statusFor(sensor, value) };
+      await s.push(reading);
+      return res.status(201).json({ row, reading });
     }
     if (req.method === 'DELETE') {
-      if (r) await r.del(KEY); else mem.length = 0;
+      await s.del((req.query && req.query.id) || '');
       return res.status(200).json({ ok: true });
     }
     res.setHeader('Allow', 'GET, POST, DELETE');
