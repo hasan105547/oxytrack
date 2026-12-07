@@ -9,120 +9,163 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0f141b;--card:#18202a;--text:#e8edf3;--muted:#91a0b3;--border:#2a3441;--accent:#2dd4bf}}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
-main{max-width:960px;margin:0 auto;padding:20px}
+main{max-width:1000px;margin:0 auto;padding:20px}
 h1{margin:0 0 4px;font-size:26px} .sub{color:var(--muted);margin-bottom:20px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:760px){.grid{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
 .card h2{margin:0 0 12px;font-size:16px}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
-input{width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:14px}
-.full{grid-column:1/-1}
+.fields{display:grid;gap:10px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+input,select{width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:14px}
+select option{background:var(--card);color:var(--text)}
 button{padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:#06201f;font-weight:600;cursor:pointer;font-size:14px}
 button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
-.aqi{text-align:center;padding:24px 10px;border-radius:12px;color:#fff;transition:background .3s}
-.aqi b{font-size:64px;display:block;line-height:1}
+.aqi{text-align:center;padding:22px 10px;border-radius:12px;color:#fff;transition:background .3s}
+.aqi b{font-size:44px;display:block;line-height:1.1}
 .msg{color:var(--muted);font-size:13px;margin-top:8px}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:7px 6px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
-th{color:var(--muted);font-weight:500}
+th,td{padding:8px 8px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th{color:var(--muted);font-weight:600}
+td.num{text-align:right}
 .wrap{overflow-x:auto}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tools input,.tools select{width:auto;flex:1;min-width:140px}
+details summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:12px}
+pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
 .warn{background:#f59e0b22;border:1px solid #f59e0b;color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none}
 </style>
 </head>
 <body>
 <main>
   <h1>🌿 OxyTrack</h1>
-  <div class="sub">Air quality parameter dao, AQI dekho, history save koro.</div>
-  <div class="warn" id="warn">Database connect kora nai – data temporary. README dekho (Upstash Redis add korte hobe).</div>
+  <div class="sub">Sensor select koro, reading dao, summary ar trend dekho.</div>
+  <div class="warn" id="warn">Database connect kora nai – data temporary.</div>
+
   <div class="grid">
     <div class="card">
-      <h2>Parameter input</h2>
+      <h2>Add reading</h2>
       <div class="fields">
-        <div class="full"><label>Location</label><input id="location" placeholder="e.g. Pabna"></div>
-        <div><label>PM2.5 (µg/m³)</label><input id="pm25" type="number" step="any" min="0"></div>
-        <div><label>PM10 (µg/m³)</label><input id="pm10" type="number" step="any" min="0"></div>
-        <div><label>CO (ppm)</label><input id="co" type="number" step="any" min="0"></div>
-        <div><label>NO₂ (ppb)</label><input id="no2" type="number" step="any" min="0"></div>
-        <div><label>SO₂ (ppb)</label><input id="so2" type="number" step="any" min="0"></div>
-        <div><label>O₃ (ppb)</label><input id="o3" type="number" step="any" min="0"></div>
-        <div><label>Temperature (°C)</label><input id="temp" type="number" step="any"></div>
-        <div><label>Humidity (%)</label><input id="humidity" type="number" step="any" min="0" max="100"></div>
+        <div><label>Location</label><input id="loc" placeholder="e.g. Lab Room 2"></div>
+        <div><label>Connected sensor</label><select id="sensor"></select></div>
+        <div><label id="valLabel">Reading value</label><input id="value" type="number" step="any"></div>
+        <div id="humWrap" style="display:none"><label>Humidity (%)</label><input id="humidity" type="number" step="any" min="0" max="100"></div>
       </div>
-      <p style="margin:14px 0 0"><button id="save">Save & check AQI</button></p>
+      <p style="margin:14px 0 0"><button id="save">Save reading</button></p>
       <div class="msg" id="err"></div>
+      <details><summary>Device (ESP32) theke data pathabe kibhabe?</summary>
+        <p class="msg">Device theke ei address e JSON POST korlei reading save hobe ar summary auto update hobe:</p>
+        <pre id="snip"></pre>
+      </details>
     </div>
     <div class="card">
-      <h2>Result</h2>
-      <div class="aqi" id="result" style="background:#64748b"><b id="aqiVal">--</b><span id="aqiCat">Kono data nai</span></div>
-      <div class="msg">AQI PM2.5 ar PM10 theke US EPA formula diye hisab kora hoy (jetar maan beshi sheta nei).</div>
-      <h2 style="margin-top:18px">AQI trend</h2>
-      <svg id="chart" viewBox="0 0 400 120" width="100%" style="display:block"></svg>
+      <h2>Latest reading</h2>
+      <div class="aqi" id="result" style="background:#64748b"><b id="rVal">--</b><span id="rCat">Kono reading nai</span></div>
+      <h2 style="margin-top:18px" id="chartTitle">Trend</h2>
+      <svg id="chart" viewBox="0 0 400 130" width="100%" style="display:block"></svg>
     </div>
   </div>
+
   <div class="card" style="margin-top:16px">
-    <h2 style="display:flex;justify-content:space-between;align-items:center">History <button class="ghost" id="clear">Sob muchhe fela</button></h2>
+    <h2>📊 Sensor Readings Summary</h2>
+    <div class="tools">
+      <input id="sSearch" placeholder="Location diye khojo…">
+      <select id="sFilter"><option value="">Shob sensor</option></select>
+    </div>
     <div class="wrap"><table>
-      <thead><tr><th>Time</th><th>Location</th><th>AQI</th><th>PM2.5</th><th>PM10</th><th>CO</th><th>NO₂</th><th>SO₂</th><th>O₃</th><th>Temp</th><th>Hum</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="11" class="msg">Loading…</td></tr></tbody>
+      <thead><tr><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
+      <tbody id="sRows"><tr><td colspan="9" class="msg">Loading…</td></tr></tbody>
     </table></div>
+    <div class="msg" id="sCount"></div>
   </div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const COLORS = (a) => a<=50?'#16a34a':a<=100?'#ca8a04':a<=150?'#ea580c':a<=200?'#dc2626':a<=300?'#9333ea':'#7f1d1d';
-const FIELDS = ['pm25','pm10','co','no2','so2','o3','temp','humidity'];
-const fmt = (v) => (v == null ? '–' : v);
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SC = {Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626',Hazardous:'#7f1d1d'};
+let catalog = [], rows = [], reads = [];
+const unitOf = (id) => (catalog.find((c) => c.id === id) || {}).unit || '';
+const f2 = (v, u) => (v == null ? '–' : Number(v).toFixed(2) + ' ' + u);
 
-function showResult(r){
-  $('aqiVal').textContent = r ? r.aqi : '--';
-  $('aqiCat').textContent = r ? r.category : 'Kono data nai';
-  $('result').style.background = r ? COLORS(r.aqi) : '#64748b';
+$('snip').textContent = 'POST ' + window.location.origin + '/api/sensors\nContent-Type: application/json\n\n'
+  + '{"location":"Lab Room 2","sensor":"MQ-135","value":14.2}\n\n'
+  + 'DHT11 hole:\n{"location":"Lab Room 2","sensor":"DHT11","value":29.4,"humidity":78}\n\n'
+  + 'sensor naam: MQ-135, MQ-5, MQ-7, MQ-8, MH-Z19B, DHT11';
+
+function onSensor(){
+  const id = $('sensor').value, u = unitOf(id);
+  $('valLabel').textContent = id === 'DHT11' ? 'Temperature (' + u + ')' : 'Reading value (' + u + ')';
+  $('humWrap').style.display = id === 'DHT11' ? 'block' : 'none';
+  drawChart();
 }
-function drawChart(list){
-  const pts = list.slice(0,30).reverse();
+function showResult(rd){
+  $('rVal').textContent = rd ? Number(rd.value).toFixed(2) + ' ' + rd.unit : '--';
+  $('rCat').textContent = rd ? rd.status + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai';
+  $('result').style.background = rd ? (SC[rd.status] || '#64748b') : '#64748b';
+}
+function drawChart(){
+  const sel = $('sensor').value, loc = $('loc').value.trim().toLowerCase();
+  $('chartTitle').textContent = 'Trend – ' + (sel || '');
+  const pts = reads.filter(r => r.sensor === sel && (!loc || r.location.toLowerCase() === loc)).slice(0,30).reverse();
   const svg = $('chart');
-  if(pts.length < 2){ svg.innerHTML = '<text x="200" y="60" text-anchor="middle" fill="#91a0b3" font-size="12">Kom pokkhe 2ta reading lagbe</text>'; return; }
-  const max = Math.max(50, ...pts.map(p=>p.aqi));
-  const xy = pts.map((p,i)=>[10+i*(380/(pts.length-1)), 110-(p.aqi/max)*100]);
-  svg.innerHTML = '<polyline fill="none" stroke="#0ea5a4" stroke-width="2" points="'+xy.map(p=>p.join(',')).join(' ')+'"/>'
-    + xy.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+COLORS(pts[i].aqi)+'"/>').join('');
+  if(pts.length < 2){ svg.innerHTML = '<text x="200" y="65" text-anchor="middle" fill="#91a0b3" font-size="12">Ei sensor er kom pokkhe 2ta reading lagbe</text>'; return; }
+  const vals = pts.map(p => p.value), lo = Math.min(...vals), hi = Math.max(...vals), range = (hi - lo) || 1;
+  const xy = pts.map((p,i) => [30 + i*(360/(pts.length-1)), 112 - ((p.value-lo)/range)*92]);
+  svg.innerHTML = '<text x="2" y="14" fill="#91a0b3" font-size="10">'+hi.toFixed(1)+'</text><text x="2" y="124" fill="#91a0b3" font-size="10">'+lo.toFixed(1)+'</text>'
+    + '<polyline fill="none" stroke="#0ea5a4" stroke-width="2" points="'+xy.map(p=>p.join(',')).join(' ')+'"/>'
+    + xy.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+(SC[pts[i].status]||'#64748b')+'"/>').join('');
 }
-function render(list){
-  $('rows').innerHTML = list.length ? list.map(r =>
-    '<tr><td>'+new Date(r.time).toLocaleString()+'</td><td>'+(r.location||'–').replace(/</g,'&lt;')+'</td>'
-    +'<td><span class="dot" style="background:'+COLORS(r.aqi)+'"></span>'+r.aqi+' · '+r.category+'</td>'
-    +['pm25','pm10','co','no2','so2','o3','temp','humidity'].map(k=>'<td>'+fmt(r[k])+'</td>').join('')+'</tr>'
-  ).join('') : '<tr><td colspan="11" class="msg">Ekhono kono reading nai.</td></tr>';
-  showResult(list[0]); drawChart(list);
+function renderRows(){
+  const q = $('sSearch').value.toLowerCase(), f = $('sFilter').value;
+  const list = rows.filter(r => (!f || r.sensor === f) && (!q || r.location.toLowerCase().includes(q)))
+    .sort((a,b) => a.location.localeCompare(b.location) || a.sensor.localeCompare(b.sensor));
+  $('sRows').innerHTML = list.length ? list.map(r =>
+    '<tr><td>'+esc(r.location)+'</td><td><b>'+esc(r.sensor)+'</b></td>'
+    +'<td class="num">'+f2(r.min,r.unit)+'</td><td class="num">'+f2(r.max,r.unit)+'</td><td class="num">'+f2(r.avg,r.unit)+'</td>'
+    +'<td class="num">'+(r.humidity==null?'—':Number(r.humidity).toFixed(1)+'%')+'</td><td class="num">'+r.samples+'</td>'
+    +'<td><span class="badge" style="background:'+(SC[r.status]||'#64748b')+'">'+esc(r.status)+'</span></td>'
+    +'<td><button class="ghost" data-del="'+esc(r.id)+'" style="padding:3px 9px">✕</button></td></tr>'
+  ).join('') : '<tr><td colspan="9" class="msg">Kichu paoa jay nai.</td></tr>';
+  $('sCount').textContent = list.length + ' / ' + rows.length + ' row';
 }
 async function load(){
   try{
-    const r = await fetch('/api/readings'); const j = await r.json();
+    const r = await fetch('/api/sensors'); const j = await r.json();
     if(!r.ok) throw new Error(j.error);
+    catalog = j.catalog; rows = j.rows; reads = j.readings;
     $('warn').style.display = j.persistent ? 'none' : 'block';
-    render(j.readings);
-  }catch(e){ $('rows').innerHTML = '<tr><td colspan="11" class="msg">Load hoy nai: '+e.message+'</td></tr>'; }
+    if($('sensor').options.length !== catalog.length){
+      $('sensor').innerHTML = catalog.map(c => '<option value="'+esc(c.id)+'">'+esc(c.label)+'</option>').join('');
+      onSensor();
+    }
+    const cur = $('sFilter').value;
+    $('sFilter').innerHTML = '<option value="">Shob sensor</option>' + [...new Set(rows.map(r=>r.sensor))].sort().map(s=>'<option'+(s===cur?' selected':'')+'>'+esc(s)+'</option>').join('');
+    renderRows(); showResult(reads[0] || null); drawChart();
+  }catch(e){ $('sRows').innerHTML = '<tr><td colspan="9" class="msg">Load hoy nai: '+esc(e.message)+'</td></tr>'; }
 }
+$('sensor').onchange = onSensor;
+$('loc').oninput = drawChart;
+$('sSearch').oninput = renderRows;
+$('sFilter').onchange = renderRows;
 $('save').onclick = async () => {
   $('err').textContent = '';
-  const body = { location: $('location').value };
-  FIELDS.forEach(f => body[f] = $(f).value);
   try{
-    const r = await fetch('/api/readings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const r = await fetch('/api/sensors',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({location:$('loc').value,sensor:$('sensor').value,value:$('value').value,humidity:$('humidity').value})});
     const j = await r.json();
     if(!r.ok) throw new Error(j.error);
-    FIELDS.forEach(f => $(f).value = '');
+    $('value').value = ''; $('humidity').value = '';
     load();
   }catch(e){ $('err').textContent = e.message; }
 };
-$('clear').onclick = async () => {
-  if(!confirm('Sob history muchhe felbe?')) return;
-  await fetch('/api/readings',{method:'DELETE'}); load();
+$('sRows').onclick = async (e) => {
+  const id = e.target.dataset && e.target.dataset.del;
+  if(!id || !confirm('Ei row ta muchhbe?')) return;
+  await fetch('/api/sensors?id='+encodeURIComponent(id),{method:'DELETE'}); load();
 };
 load();
+setInterval(() => { if(!document.hidden) load(); }, 10000);
 </script>
 </body>
 </html>
