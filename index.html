@@ -19,6 +19,7 @@ h1{margin:0 0 4px;font-size:26px} .sub{color:var(--muted);margin-bottom:20px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
 input,select{width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:14px}
+input[type=checkbox]{width:auto;padding:0;cursor:pointer}
 select option{background:var(--card);color:var(--text)}
 button{padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:#06201f;font-weight:600;cursor:pointer;font-size:14px}
 button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
@@ -93,13 +94,14 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     <div class="tools">
       <input id="sSearch" placeholder="Location diye khojo…">
       <select id="sFilter"><option value="">Shob sensor</option></select>
+      <button id="delSel" class="stop" style="display:none">🗑 Delete selected (<span id="selN">0</span>)</button>
     </div>
     <div class="wrap"><table>
-      <thead><tr><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
-      <tbody id="sRows"><tr><td colspan="9" class="msg">Loading…</td></tr></tbody>
+      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
+      <tbody id="sRows"><tr><td colspan="10" class="msg">Loading…</td></tr></tbody>
     </table></div>
     <div class="msg" id="sCount"></div>
-    <div class="msg">📈 e click korle oi row er diagram upore dekhabe.</div>
+    <div class="msg">📈 diagram dekhabe · ✕ ekta row muchhbe · tick diye (ba upore er box diye shob) select kore 🗑 Delete selected chaple ek shathe muchhbe.</div>
   </div>
 </main>
 <script>
@@ -120,6 +122,8 @@ const f2 = (v, u) => (v == null ? '–' : Number(v).toFixed(2) + ' ' + u);
 const fmtT = (t) => new Date(t).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
 
 let rows = [], reads = [], session = null;
+const sel = new Set();
+let visibleIds = [];
 const chart = { id: null, pts: [] };
 
 $('sensor').innerHTML = SENSORS.map((s) => '<option value="'+esc(s.id)+'">'+esc(s.label)+'</option>').join('');
@@ -189,16 +193,53 @@ function renderRows(){
   const q = $('sSearch').value.toLowerCase(), f = $('sFilter').value;
   const list = rows.filter((r) => (!f || r.sensor === f) && (!q || r.location.toLowerCase().includes(q)))
     .sort((a, b) => a.location.localeCompare(b.location) || a.sensor.localeCompare(b.sensor));
+  const have = new Set(rows.map((r) => r.id));
+  [...sel].forEach((id) => { if(!have.has(id)) sel.delete(id); });
+  visibleIds = list.map((r) => r.id);
   $('sRows').innerHTML = list.length ? list.map((r) =>
-    '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td>' + esc(r.location) + '</td><td><b>' + esc(r.sensor) + '</b></td>'
+    '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td><input type="checkbox" data-sel="' + esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td>' + esc(r.location) + '</td><td><b>' + esc(r.sensor) + '</b></td>'
     + '<td class="num">' + f2(r.min, r.unit) + '</td><td class="num">' + f2(r.max, r.unit) + '</td><td class="num">' + f2(r.avg, r.unit) + '</td>'
     + '<td class="num">' + (r.humidity == null ? '—' : Number(r.humidity).toFixed(1) + '%') + '</td><td class="num">' + r.samples + '</td>'
     + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span></td>'
     + '<td style="white-space:nowrap"><button class="ghost" data-view="' + esc(r.id) + '" style="padding:3px 9px" title="Diagram dekho">📈</button> '
     + '<button class="ghost" data-del="' + esc(r.id) + '" style="padding:3px 9px" title="Muchhe felo">✕</button></td></tr>'
-  ).join('') : '<tr><td colspan="9" class="msg">Kichu paoa jay nai.</td></tr>';
+  ).join('') : '<tr><td colspan="10" class="msg">Kichu paoa jay nai.</td></tr>';
   $('sCount').textContent = list.length + ' / ' + rows.length + ' row';
+  updateSel();
 }
+function updateSel(){
+  const n = visibleIds.filter((id) => sel.has(id)).length;
+  $('selAll').checked = visibleIds.length > 0 && n === visibleIds.length;
+  $('selAll').indeterminate = n > 0 && n < visibleIds.length;
+  $('selN').textContent = sel.size;
+  $('delSel').style.display = sel.size ? '' : 'none';
+}
+async function deleteIds(ids){
+  if(!ids.length) return;
+  try{
+    const r = await fetch('/api/sensors', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'delete', ids})});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error);
+  }catch(e){ alert('Delete hoy nai: ' + e.message); return; }
+  ids.forEach((id) => sel.delete(id));
+  if(ids.includes(chart.id)){ chart.id = null; chart.pts = []; }
+  await load();
+}
+$('selAll').onchange = () => {
+  if($('selAll').checked) visibleIds.forEach((id) => sel.add(id)); else visibleIds.forEach((id) => sel.delete(id));
+  renderRows();
+};
+$('sRows').onchange = (e) => {
+  const id = e.target.dataset && e.target.dataset.sel;
+  if(id == null) return;
+  if(e.target.checked) sel.add(id); else sel.delete(id);
+  updateSel();
+};
+$('delSel').onclick = async () => {
+  const ids = [...sel];
+  if(!ids.length || !confirm(ids.length + 'ta row ar tader shob reading muchhbe. Nishchit?')) return;
+  await deleteIds(ids);
+};
 $('sSearch').oninput = renderRows;
 $('sFilter').onchange = renderRows;
 $('sRows').onclick = async (e) => {
@@ -206,9 +247,7 @@ $('sRows').onclick = async (e) => {
   if(d.view) return openChart(d.view, true);
   if(d.del){
     if(!confirm('Ei row ar tar shob reading muchhbe?')) return;
-    await fetch('/api/sensors?id=' + encodeURIComponent(d.del), {method:'DELETE'});
-    if(chart.id === d.del){ chart.id = null; chart.pts = []; }
-    load();
+    await deleteIds([d.del]);
   }
 };
 
@@ -225,7 +264,7 @@ async function load(){
     if(!chart.id && reads[0]) chart.id = rowId(reads[0].location, reads[0].sensor);
     if(!session) await fetchChartPts();
     renderRows(); drawChart();
-  }catch(e){ $('sRows').innerHTML = '<tr><td colspan="9" class="msg">Load hoy nai: ' + esc(e.message) + ' (api/sensors.js GitHub e update kora ache to?)</td></tr>'; }
+  }catch(e){ $('sRows').innerHTML = '<tr><td colspan="10" class="msg">Load hoy nai: ' + esc(e.message) + ' (api/sensors.js GitHub e update kora ache to?)</td></tr>'; }
 }
 
 /* ---------- save one reading ---------- */
