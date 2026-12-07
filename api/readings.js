@@ -1,21 +1,20 @@
 // Vercel Serverless Function: /api/readings  (GET, POST, DELETE)
-// Storage: Upstash Redis (Vercel Marketplace). Env vars: KV_REST_API_URL + KV_REST_API_TOKEN
-// (or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN). Na thakle memory te rakhe (temporary).
+// Storage: Vercel Redis (env var: REDIS_URL). Na thakle memory te rakhe (temporary).
+const { createClient } = require('redis');
 
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const KEY = 'oxytrack:readings';
 const mem = globalThis.__mem || (globalThis.__mem = []);
+let client = globalThis.__redis;
 
-async function redis(cmd) {
-  const r = await fetch(URL_, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cmd),
-  });
-  const j = await r.json();
-  if (j.error) throw new Error(j.error);
-  return j.result;
+async function getRedis() {
+  if (!process.env.REDIS_URL) return null;
+  if (!client) {
+    client = createClient({ url: process.env.REDIS_URL });
+    client.on('error', (e) => console.error('Redis error', e.message));
+    globalThis.__redis = client;
+  }
+  if (!client.isOpen) await client.connect();
+  return client;
 }
 
 // US EPA AQI breakpoints [cLow, cHigh, iLow, iHigh]
@@ -43,9 +42,10 @@ const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v)
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
+    const r = await getRedis();
     if (req.method === 'GET') {
-      const list = URL_ ? (await redis(['LRANGE', KEY, 0, 99])).map((s) => JSON.parse(s)) : mem.slice(0, 100);
-      return res.status(200).json({ persistent: !!URL_, readings: list });
+      const list = r ? (await r.lRange(KEY, 0, 99)).map((x) => JSON.parse(x)) : mem.slice(0, 100);
+      return res.status(200).json({ persistent: !!r, readings: list });
     }
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
@@ -62,12 +62,12 @@ module.exports = async (req, res) => {
         location: String(b.location || '').slice(0, 80),
         ...d, aqi, category: category(aqi),
       };
-      if (URL_) { await redis(['LPUSH', KEY, JSON.stringify(rec)]); await redis(['LTRIM', KEY, 0, 499]); }
+      if (r) { await r.lPush(KEY, JSON.stringify(rec)); await r.lTrim(KEY, 0, 499); }
       else { mem.unshift(rec); mem.length = Math.min(mem.length, 500); }
       return res.status(201).json(rec);
     }
     if (req.method === 'DELETE') {
-      if (URL_) await redis(['DEL', KEY]); else mem.length = 0;
+      if (r) await r.del(KEY); else mem.length = 0;
       return res.status(200).json({ ok: true });
     }
     res.setHeader('Allow', 'GET, POST, DELETE');
