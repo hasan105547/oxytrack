@@ -1,1 +1,1 @@
-{ "name": "oxytrack", "version": "1.0.0", "private": true, "engines": { "node": ">=18" } }
+{ "name": "oxytrack", "version": "1.0.0", "private": true, "engines": { "node": ">=18" }, "dependencies": { "redis": "^4.7.0" } }
