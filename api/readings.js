@@ -1,5 +1,6 @@
 // Vercel Serverless Function: /api/sensors
 //   GET            -> { catalog, rows (summary), readings (latest 300) }
+//   GET ?id=...    -> { readings }  (ei row er shob reading, diagram er jonno)
 //   POST           -> { location, sensor, value, humidity? }  (browser ba device (ESP32) theke reading pathao)
 //   DELETE ?id=... -> summary row muchhe fela
 // Storage: Vercel Redis (REDIS_URL). Na thakle memory (temporary).
@@ -72,7 +73,7 @@ async function getRedis() {
   return client;
 }
 
-const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [] });
+const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {} });
 
 async function store() {
   const r = await getRedis();
@@ -83,9 +84,14 @@ async function store() {
       rows: async () => Object.values(mem.rows),
       get: async (id) => mem.rows[id] || null,
       set: async (row) => { mem.rows[row.id] = row; },
-      del: async (id) => { delete mem.rows[id]; },
-      push: async (rd) => { mem.reads.unshift(rd); mem.reads.length = Math.min(mem.reads.length, 1000); },
+      del: async (id) => { delete mem.rows[id]; delete mem.rowReads[id]; },
+      push: async (rd, id) => {
+        mem.reads.unshift(rd); mem.reads.length = Math.min(mem.reads.length, 1000);
+        const l = mem.rowReads[id] || (mem.rowReads[id] = []);
+        l.unshift(rd); l.length = Math.min(l.length, 2000);
+      },
       reads: async () => mem.reads.slice(0, 300),
+      readsFor: async (id) => (mem.rowReads[id] || []).slice(0, 500),
     };
   }
   if (!(await r.exists(FLAG))) {
@@ -100,9 +106,14 @@ async function store() {
     rows: async () => Object.values(await r.hGetAll(ROWS)).map((s) => JSON.parse(s)),
     get: async (id) => { const s = await r.hGet(ROWS, id); return s ? JSON.parse(s) : null; },
     set: async (row) => { await r.hSet(ROWS, row.id, JSON.stringify(row)); },
-    del: async (id) => { await r.hDel(ROWS, id); },
-    push: async (rd) => { await r.lPush(READS, JSON.stringify(rd)); await r.lTrim(READS, 0, 999); },
+    del: async (id) => { await r.hDel(ROWS, id); await r.del(READS + ':' + id); },
+    push: async (rd, id) => {
+      const j = JSON.stringify(rd);
+      await r.lPush(READS, j); await r.lTrim(READS, 0, 999);
+      await r.lPush(READS + ':' + id, j); await r.lTrim(READS + ':' + id, 0, 1999);
+    },
     reads: async () => (await r.lRange(READS, 0, 299)).map((s) => JSON.parse(s)),
+    readsFor: async (id) => (await r.lRange(READS + ':' + id, 0, 499)).map((s) => JSON.parse(s)),
   };
 }
 
@@ -111,6 +122,7 @@ module.exports = async (req, res) => {
   try {
     const s = await store();
     if (req.method === 'GET') {
+      if (req.query && req.query.id) return res.status(200).json({ readings: await s.readsFor(String(req.query.id)) });
       return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows: await s.rows(), readings: await s.reads() });
     }
     if (req.method === 'POST') {
@@ -141,7 +153,7 @@ module.exports = async (req, res) => {
       row.status = statusFor(sensor, row.avg);
       await s.set(row);
       const reading = { t: new Date().toISOString(), location: row.location, sensor, unit: cat.unit, value, humidity: hum, status: statusFor(sensor, value) };
-      await s.push(reading);
+      await s.push(reading, id);
       return res.status(201).json({ row, reading });
     }
     if (req.method === 'DELETE') {
