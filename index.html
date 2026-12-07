@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OxyTrack – Air Quality Checker</title>
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--text:#1b2430;--muted:#6b7686;--border:#e2e7ee;--accent:#0ea5a4}
+@media(prefers-color-scheme:dark){:root{--bg:#0f141b;--card:#18202a;--text:#e8edf3;--muted:#91a0b3;--border:#2a3441;--accent:#2dd4bf}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:960px;margin:0 auto;padding:20px}
+h1{margin:0 0 4px;font-size:26px} .sub{color:var(--muted);margin-bottom:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
+.card h2{margin:0 0 12px;font-size:16px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+input{width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:14px}
+.full{grid-column:1/-1}
+button{padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:#06201f;font-weight:600;cursor:pointer;font-size:14px}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.aqi{text-align:center;padding:24px 10px;border-radius:12px;color:#fff;transition:background .3s}
+.aqi b{font-size:64px;display:block;line-height:1}
+.msg{color:var(--muted);font-size:13px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 6px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th{color:var(--muted);font-weight:500}
+.wrap{overflow-x:auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.warn{background:#f59e0b22;border:1px solid #f59e0b;color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>🌿 OxyTrack</h1>
+  <div class="sub">Air quality parameter dao, AQI dekho, history save koro.</div>
+  <div class="warn" id="warn">Database connect kora nai – data temporary. README dekho (Upstash Redis add korte hobe).</div>
+  <div class="grid">
+    <div class="card">
+      <h2>Parameter input</h2>
+      <div class="fields">
+        <div class="full"><label>Location</label><input id="location" placeholder="e.g. Pabna"></div>
+        <div><label>PM2.5 (µg/m³)</label><input id="pm25" type="number" step="any" min="0"></div>
+        <div><label>PM10 (µg/m³)</label><input id="pm10" type="number" step="any" min="0"></div>
+        <div><label>CO (ppm)</label><input id="co" type="number" step="any" min="0"></div>
+        <div><label>NO₂ (ppb)</label><input id="no2" type="number" step="any" min="0"></div>
+        <div><label>SO₂ (ppb)</label><input id="so2" type="number" step="any" min="0"></div>
+        <div><label>O₃ (ppb)</label><input id="o3" type="number" step="any" min="0"></div>
+        <div><label>Temperature (°C)</label><input id="temp" type="number" step="any"></div>
+        <div><label>Humidity (%)</label><input id="humidity" type="number" step="any" min="0" max="100"></div>
+      </div>
+      <p style="margin:14px 0 0"><button id="save">Save & check AQI</button></p>
+      <div class="msg" id="err"></div>
+    </div>
+    <div class="card">
+      <h2>Result</h2>
+      <div class="aqi" id="result" style="background:#64748b"><b id="aqiVal">--</b><span id="aqiCat">Kono data nai</span></div>
+      <div class="msg">AQI PM2.5 ar PM10 theke US EPA formula diye hisab kora hoy (jetar maan beshi sheta nei).</div>
+      <h2 style="margin-top:18px">AQI trend</h2>
+      <svg id="chart" viewBox="0 0 400 120" width="100%" style="display:block"></svg>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2 style="display:flex;justify-content:space-between;align-items:center">History <button class="ghost" id="clear">Sob muchhe fela</button></h2>
+    <div class="wrap"><table>
+      <thead><tr><th>Time</th><th>Location</th><th>AQI</th><th>PM2.5</th><th>PM10</th><th>CO</th><th>NO₂</th><th>SO₂</th><th>O₃</th><th>Temp</th><th>Hum</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="msg">Loading…</td></tr></tbody>
+    </table></div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const COLORS = (a) => a<=50?'#16a34a':a<=100?'#ca8a04':a<=150?'#ea580c':a<=200?'#dc2626':a<=300?'#9333ea':'#7f1d1d';
+const FIELDS = ['pm25','pm10','co','no2','so2','o3','temp','humidity'];
+const fmt = (v) => (v == null ? '–' : v);
+
+function showResult(r){
+  $('aqiVal').textContent = r ? r.aqi : '--';
+  $('aqiCat').textContent = r ? r.category : 'Kono data nai';
+  $('result').style.background = r ? COLORS(r.aqi) : '#64748b';
+}
+function drawChart(list){
+  const pts = list.slice(0,30).reverse();
+  const svg = $('chart');
+  if(pts.length < 2){ svg.innerHTML = '<text x="200" y="60" text-anchor="middle" fill="#91a0b3" font-size="12">Kom pokkhe 2ta reading lagbe</text>'; return; }
+  const max = Math.max(50, ...pts.map(p=>p.aqi));
+  const xy = pts.map((p,i)=>[10+i*(380/(pts.length-1)), 110-(p.aqi/max)*100]);
+  svg.innerHTML = '<polyline fill="none" stroke="#0ea5a4" stroke-width="2" points="'+xy.map(p=>p.join(',')).join(' ')+'"/>'
+    + xy.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+COLORS(pts[i].aqi)+'"/>').join('');
+}
+function render(list){
+  $('rows').innerHTML = list.length ? list.map(r =>
+    '<tr><td>'+new Date(r.time).toLocaleString()+'</td><td>'+(r.location||'–').replace(/</g,'&lt;')+'</td>'
+    +'<td><span class="dot" style="background:'+COLORS(r.aqi)+'"></span>'+r.aqi+' · '+r.category+'</td>'
+    +['pm25','pm10','co','no2','so2','o3','temp','humidity'].map(k=>'<td>'+fmt(r[k])+'</td>').join('')+'</tr>'
+  ).join('') : '<tr><td colspan="11" class="msg">Ekhono kono reading nai.</td></tr>';
+  showResult(list[0]); drawChart(list);
+}
+async function load(){
+  try{
+    const r = await fetch('/api/readings'); const j = await r.json();
+    if(!r.ok) throw new Error(j.error);
+    $('warn').style.display = j.persistent ? 'none' : 'block';
+    render(j.readings);
+  }catch(e){ $('rows').innerHTML = '<tr><td colspan="11" class="msg">Load hoy nai: '+e.message+'</td></tr>'; }
+}
+$('save').onclick = async () => {
+  $('err').textContent = '';
+  const body = { location: $('location').value };
+  FIELDS.forEach(f => body[f] = $(f).value);
+  try{
+    const r = await fetch('/api/readings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error);
+    FIELDS.forEach(f => $(f).value = '');
+    load();
+  }catch(e){ $('err').textContent = e.message; }
+};
+$('clear').onclick = async () => {
+  if(!confirm('Sob history muchhe felbe?')) return;
+  await fetch('/api/readings',{method:'DELETE'}); load();
+};
+load();
+</script>
+</body>
+</html>
