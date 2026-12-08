@@ -158,6 +158,13 @@ module.exports = async (req, res) => {
         for (const id of ids) await s.del(id);
         return res.status(200).json({ ok: true, deleted: ids.length });
       }
+      // Enforce the ESP8266 stop switch on the server too, so an old firmware cannot keep uploading.
+      if (String(b.sensor || '').trim() === 'MQ-135') {
+        const deviceCfg = await s.getDevice();
+        if (deviceCfg.enabled === false) {
+          return res.status(423).json({ error: 'ESP8266 device is stopped. Press Start device on the website.' });
+        }
+      }
       const location = String(b.location || '').trim().slice(0, 80);
       const sensor = String(b.sensor || '').trim();
       const cat = CATALOG.find((c) => c.id === sensor);
