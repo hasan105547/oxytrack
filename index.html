@@ -61,6 +61,21 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
       </p>
       <div class="msg" id="sStatus"></div>
 
+      <details open><summary>ESP8266 Wi-Fi Control</summary>
+        <div class="fields" style="margin-top:10px">
+          <div><label>Device / Sensor Name</label><input id="deviceName" value="MQ-135" maxlength="40"></div>
+          <div><label>Location</label><input id="deviceLoc" value="Lab Room 2" maxlength="80"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="deviceStart">▶ Start device</button>
+            <button id="deviceStop" class="stop">■ Stop device</button>
+            <button id="deviceSave" class="ghost">Save name</button>
+          </div>
+          <div class="msg" id="deviceStatus">ESP8266 control status loading…</div>
+        </div>
+        <p class="msg">Website theke Start/Stop control pete ESP8266-er updated firmware lagbe. Device server theke control check korbe.</p>
+      </details>
+
+
       <details><summary>Device settings</summary>
         <div class="two" style="margin-top:10px">
           <div><label>Baud rate</label><input id="baud" type="number" value="115200"></div>
@@ -250,6 +265,42 @@ $('sRows').onclick = async (e) => {
     await deleteIds([d.del]);
   }
 };
+
+
+/* ---------- ESP8266 Wi-Fi remote controls ---------- */
+async function deviceControl(payload){
+  const r = await fetch('/api/sensors', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'device-control', ...payload})});
+  const j = await r.json();
+  if(!r.ok) throw new Error(j.error || 'Control update failed');
+  $('deviceName').value = j.device.name;
+  $('deviceLoc').value = j.device.location;
+  $('deviceStatus').textContent = 'Device ' + (j.device.enabled ? 'STARTED' : 'STOPPED') + ' · ' + j.device.name + ' · ' + j.device.location;
+  return j.device;
+}
+async function loadDeviceControl(){
+  try{
+    const r = await fetch('/api/sensors?action=device-config');
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || 'Could not load device settings');
+    $('deviceName').value = j.name || 'MQ-135';
+    $('deviceLoc').value = j.location || 'Lab Room 2';
+    $('deviceStatus').textContent = 'Device ' + (j.enabled ? 'STARTED' : 'STOPPED') + ' · ' + $('deviceName').value + ' · ' + $('deviceLoc').value;
+  }catch(e){ $('deviceStatus').textContent = 'Control load failed: ' + e.message; }
+}
+$('deviceSave').onclick = async () => {
+  try{ await deviceControl({name:$('deviceName').value, location:$('deviceLoc').value}); $('deviceStatus').textContent += ' · Name/location saved'; }
+  catch(e){ $('deviceStatus').textContent = 'Save failed: ' + e.message; }
+};
+$('deviceStart').onclick = async () => {
+  try{ await deviceControl({enabled:true, name:$('deviceName').value, location:$('deviceLoc').value}); }
+  catch(e){ $('deviceStatus').textContent = 'Start failed: ' + e.message; }
+};
+$('deviceStop').onclick = async () => {
+  try{ await deviceControl({enabled:false, name:$('deviceName').value, location:$('deviceLoc').value}); }
+  catch(e){ $('deviceStatus').textContent = 'Stop failed: ' + e.message; }
+};
+loadDeviceControl();
+
 
 /* ---------- load from server ---------- */
 async function load(){
