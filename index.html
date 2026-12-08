@@ -133,6 +133,19 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     <div class="baseline-note">Score ও status কেবল baseline-এর তুলনায় পরীক্ষামূলক sensor-response indicator। এগুলো দিয়ে বাতাস নিরাপদ কি না বা প্রকৃত AQI নির্ধারণ করা যায় না।</div>
   </div>
 
+  <div class="card" style="margin-top:16px" id="mq8Metrics">
+    <h2>🧪 MQ-8 Hydrogen (H₂) Response Monitor</h2>
+    <div class="msg">MQ-8-এর raw ADC এবং saved reference-এর তুলনায় পরিবর্তন দেখায়। এটি Hydrogen PPM, leak alarm বা certified safety detector নয়।</div>
+    <div class="analysis-meta">
+      <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
+      <div><label>Relative H₂ Response</label><b id="mq8Response">—</b></div>
+      <div><label>Reference Comparison</label><b id="mq8Status">Reference needed</b></div>
+    </div>
+    <div class="analysis-actions"><button id="setH2Reference" class="ghost">Set current ADC as reference</button></div>
+    <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference not set yet.</div>
+    <div class="baseline-note">Reference comparison is experimental only. MQ-8 is cross-sensitive and requires proper gas calibration and independent validation for concentration measurement. Do not rely on this project for leak safety.</div>
+  </div>
+
   <div class="card" style="margin-top:16px" id="sampleAnalysis">
     <h2>🧪 MQ-135 Final Air Check</h2>
     <div class="msg">Start collection চাপলে এরপর থেকে যতগুলো নতুন MQ-135 sample আসবে, সবগুলো জমা হবে। Finish চাপলে sample সংখ্যার average দিয়ে একটি final status দেখাবে। নির্দিষ্ট sample সংখ্যা লাগবে না।</div>
@@ -207,6 +220,26 @@ function showResult(rd, text){
 }
 
 let mq135Baseline = null;
+let h2Baseline = null;
+function renderMq8Metrics(){
+  const rd = reads.find(x => x.sensor === 'MQ-8');
+  if(!rd){
+    $('mq8RawAdc').textContent = '—';
+    $('mq8Response').textContent = '—';
+    $('mq8Status').textContent = 'No reading';
+    return;
+  }
+  const adc = Number(rd.value);
+  $('mq8RawAdc').textContent = adc.toFixed(2) + ' ADC';
+  if(!(h2Baseline > 0)){
+    $('mq8Response').textContent = 'Reference needed';
+    $('mq8Status').textContent = 'Reference needed';
+    return;
+  }
+  const ratio = adc / h2Baseline;
+  $('mq8Response').textContent = ratio.toFixed(2) + '× reference';
+  $('mq8Status').textContent = ratio > 1.10 ? 'Above reference (investigate)' : 'At / near reference';
+}
 function renderMq135Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-135');
   if(!rd){
@@ -389,8 +422,11 @@ async function loadDeviceControl(){
     $('deviceLoc').value = j.location || 'Lab Room 2';
     $('deviceStatus').textContent = 'Device ' + (j.enabled ? 'STARTED' : 'STOPPED') + ' · ' + $('deviceName').value + ' · ' + $('deviceLoc').value;
     mq135Baseline = Number(j.airBaseline) > 0 ? Number(j.airBaseline) : null;
+    h2Baseline = Number(j.h2Baseline) > 0 ? Number(j.h2Baseline) : null;
     $('baselineStatus').textContent = mq135Baseline ? 'Experimental reference: ' + mq135Baseline.toFixed(0) + ' ADC' : 'Baseline not set yet.';
+    $('h2ReferenceStatus').textContent = h2Baseline ? 'Experimental MQ-8 reference: ' + h2Baseline.toFixed(0) + ' ADC' : 'MQ-8 reference not set yet.';
     renderMq135Metrics();
+    renderMq8Metrics();
   }catch(e){ $('deviceStatus').textContent = 'Control load failed: ' + e.message; }
 }
 $('deviceSave').onclick = async () => {
@@ -418,6 +454,27 @@ $('setBaseline').onclick = async () => {
     renderMq135Metrics();
     await load();
   } catch(e) { $('baselineStatus').textContent = 'Baseline save failed: ' + e.message; }
+};
+$('setH2Reference').onclick = async () => {
+  const latest = reads.find(rd => rd.sensor === 'MQ-8');
+  if(!latest) {
+    $('h2ReferenceStatus').textContent = 'Age MQ-8 ADC reading website-e ashte hobe.';
+    return;
+  }
+  if(!confirm('Current MQ-8 reading ' + Number(latest.value).toFixed(0) + ' ADC-ke experimental reference hisebe save korbe? Eta Hydrogen PPM calibration noy ebong leak safety confirm kore na.')) return;
+  try {
+    const r = await fetch('/api/sensors', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'set-h2-baseline', value:latest.value})
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || 'MQ-8 reference save failed');
+    h2Baseline = Number(j.h2Baseline);
+    $('h2ReferenceStatus').textContent = 'Experimental MQ-8 reference saved: ' + h2Baseline.toFixed(0) + ' ADC';
+    renderMq8Metrics();
+  } catch(e) {
+    $('h2ReferenceStatus').textContent = 'Reference save failed: ' + e.message;
+  }
 };
 loadDeviceControl();
 
@@ -509,6 +566,7 @@ async function load(){
     if(!session) showResult(reads[0] || null);
     renderStability();
     renderMq135Metrics();
+    renderMq8Metrics();
     if(!chart.id && reads[0]) chart.id = rowId(reads[0].location, reads[0].sensor);
     if(!session) await fetchChartPts();
     renderRows(); drawChart();
