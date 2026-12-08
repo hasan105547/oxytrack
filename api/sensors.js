@@ -159,15 +159,16 @@ module.exports = async (req, res) => {
       if (!cat) return res.status(400).json({ error: 'Sensor ta chena jay nai' });
       if (value == null) return res.status(400).json({ error: 'Reading value dite hobe' });
       const hum = sensor === 'DHT11' ? num(b.humidity) : null;
+      const deviceName = String(b.deviceName || '').trim().slice(0, 40);
 
       const id = keyOf(location, sensor);
       const old = await s.get(id);
       let row;
       if (!old) {
-        row = { id, location, sensor, unit: cat.unit, min: value, max: value, avg: value, humidity: hum, samples: 1, hn: hum != null ? 1 : 0, status: '' };
+        row = { id, location, sensor, deviceName, unit: cat.unit, min: value, max: value, avg: value, humidity: hum, samples: 1, hn: hum != null ? 1 : 0, status: '' };
       } else {
         const n = old.samples || 0;
-        row = { ...old, min: Math.min(old.min ?? value, value), max: Math.max(old.max ?? value, value), avg: ((old.avg ?? value) * n + value) / (n + 1), samples: n + 1 };
+        row = { ...old, deviceName: deviceName || old.deviceName || '', min: Math.min(old.min ?? value, value), max: Math.max(old.max ?? value, value), avg: ((old.avg ?? value) * n + value) / (n + 1), samples: n + 1 };
         if (hum != null) {
           const hn = old.hn || 0;
           row.humidity = ((old.humidity || 0) * hn + hum) / (hn + 1);
@@ -176,7 +177,7 @@ module.exports = async (req, res) => {
       }
       row.status = statusFor(sensor, row.avg);
       await s.set(row);
-      const reading = { t: new Date().toISOString(), location: row.location, sensor, unit: cat.unit, value, humidity: hum, status: statusFor(sensor, value) };
+      const reading = { t: new Date().toISOString(), location: row.location, sensor, deviceName: deviceName || row.deviceName || '', unit: cat.unit, value, humidity: hum, status: statusFor(sensor, value) };
       await s.push(reading, id);
       return res.status(201).json({ row, reading });
     }
