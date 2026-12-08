@@ -146,10 +146,14 @@ module.exports = async (req, res) => {
         }
         return res.status(200).json(cfg);
       }
-      if (req.query && req.query.id) return res.status(200).json({ readings: await s.readsFor(String(req.query.id)) });
-      const rows = await s.rows();
+      const isPpmRecord = (x) => String(x && x.unit || '').trim().toLowerCase() === 'ppm';
+      if (req.query && req.query.id) {
+        const readings = (await s.readsFor(String(req.query.id))).filter((rd) => !isPpmRecord(rd));
+        return res.status(200).json({ readings });
+      }
+      const rows = (await s.rows()).filter((row) => !isPpmRecord(row));
       const alive = new Set(rows.map((x) => x.id));
-      const readings = (await s.reads()).filter((rd) => alive.has(keyOf(rd.location, rd.sensor)));
+      const readings = (await s.reads()).filter((rd) => alive.has(keyOf(rd.location, rd.sensor)) && !isPpmRecord(rd));
       return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows, readings });
     }
     if (req.method === 'POST') {
