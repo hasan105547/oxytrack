@@ -11,7 +11,7 @@ const P = 'oxytrack:';
 const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors';
 
 const CATALOG = [
-  { id: 'MQ-135', label: 'MQ-135 (Air Quality / CO₂, NH₃, benzene)', unit: 'ppm' },
+  { id: 'MQ-135', label: 'MQ-135 (raw analog reading; not gas-specific ppm)', unit: 'ADC' },
   { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas)', unit: 'ppm' },
   { id: 'MQ-7', label: 'MQ-7 (Carbon Monoxide)', unit: 'ppm' },
   { id: 'MQ-8', label: 'MQ-8 (Hydrogen)', unit: 'ppm' },
@@ -29,7 +29,7 @@ const LIMITS = {
   'DHT11': [[15, 'Cold'], [25, 'Comfortable'], [35, 'Warm']],
 };
 const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MQ-8': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
-const statusFor = (sensor, v) => { for (const [m, s] of LIMITS[sensor]) if (v <= m) return s; return LAST[sensor]; };
+const statusFor = (sensor, v) => { if (sensor === 'MQ-135') return 'Raw reading'; for (const [m, s] of LIMITS[sensor]) if (v <= m) return s; return LAST[sensor]; };
 
 const keyOf = (loc, sensor) => String(loc).trim().toLowerCase() + '|' + sensor;
 const num = (v) => (v === '' || v == null || !isFinite(Number(v)) ? null : Number(v));
