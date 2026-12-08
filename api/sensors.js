@@ -14,7 +14,7 @@ const CATALOG = [
   { id: 'MQ-135', label: 'MQ-135 (raw analog reading; not gas-specific ppm)', unit: 'ADC' },
   { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas)', unit: 'ppm' },
   { id: 'MQ-7', label: 'MQ-7 (Carbon Monoxide)', unit: 'ppm' },
-  { id: 'MQ-8', label: 'MQ-8 (Hydrogen)', unit: 'ppm' },
+  { id: 'MQ-8', label: 'MQ-8 (Hydrogen H₂ response; raw ADC, not calibrated ppm)', unit: 'ADC' },
   { id: 'MH-Z19B', label: 'MH-Z19B (NDIR CO₂)', unit: 'ppm' },
   { id: 'DHT11', label: 'DHT11 (Temperature & Humidity)', unit: '°C' },
 ];
@@ -24,12 +24,13 @@ const LIMITS = {
   'MQ-135': [[50, 'Excellent'], [100, 'Good'], [200, 'Moderate'], [500, 'Unhealthy']],
   'MQ-5': [[200, 'Safe'], [1000, 'Moderate'], [5000, 'Unhealthy']],
   'MQ-7': [[9, 'Safe'], [35, 'Moderate'], [100, 'Unhealthy']],
-  'MQ-8': [[100, 'Safe'], [1000, 'Moderate'], [10000, 'Unhealthy']],
   'MH-Z19B': [[1000, 'Good'], [1500, 'Moderate'], [2500, 'Unhealthy']],
   'DHT11': [[15, 'Cold'], [25, 'Comfortable'], [35, 'Warm']],
 };
-const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MQ-8': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
+const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
 const statusFor = (sensor, v, airBaseline) => {
+  // MQ-8 readings are raw ADC until gas-specific calibration is performed.
+  if (sensor === 'MQ-8') return 'Uncalibrated';
   if (sensor === 'MQ-135') {
     if (!(Number(airBaseline) > 0)) return 'Baseline needed';
     const ratio = Number(v) / Number(airBaseline);
@@ -85,7 +86,7 @@ async function getRedis() {
   return client;
 }
 
-const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: true, location: 'Lab Room 2', name: 'MQ-135', airBaseline: null } });
+const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: true, location: 'Lab Room 2', name: 'MQ-135', airBaseline: null, h2Baseline: null } });
 
 async function store() {
   const r = await getRedis();
@@ -93,7 +94,7 @@ async function store() {
     if (!mem.rows) { mem.rows = {}; SEED.forEach((x) => (mem.rows[x.id] = { ...x })); }
     return {
       persistent: false,
-      getDevice: async () => ({ airBaseline: null, ...mem.device }),
+      getDevice: async () => ({ airBaseline: null, h2Baseline: null, ...mem.device }),
       setDevice: async (v) => { mem.device = v; },
       rows: async () => Object.values(mem.rows),
       get: async (id) => mem.rows[id] || null,
@@ -117,7 +118,7 @@ async function store() {
   }
   return {
     persistent: true,
-    getDevice: async () => { const v = await r.get(DEVICE); return v ? { airBaseline: null, ...JSON.parse(v) } : { enabled: true, location: 'Lab Room 2', name: 'MQ-135', airBaseline: null }; },
+    getDevice: async () => { const v = await r.get(DEVICE); return v ? { airBaseline: null, h2Baseline: null, ...JSON.parse(v) } : { enabled: true, location: 'Lab Room 2', name: 'MQ-135', airBaseline: null, h2Baseline: null }; },
     setDevice: async (v) => { await r.set(DEVICE, JSON.stringify(v)); },
     rows: async () => Object.values(await r.hGetAll(ROWS)).map((s) => JSON.parse(s)),
     get: async (id) => { const s = await r.hGet(ROWS, id); return s ? JSON.parse(s) : null; },
@@ -165,6 +166,14 @@ module.exports = async (req, res) => {
         const next = { ...old, airBaseline: baseline };
         await s.setDevice(next);
         return res.status(200).json({ ok: true, airBaseline: baseline });
+      }
+      if (b.action === 'set-h2-baseline') {
+        const baseline = num(b.value);
+        if (baseline == null || baseline <= 0) return res.status(400).json({ error: 'Valid MQ-8 ADC reference dite hobe' });
+        const old = await s.getDevice();
+        const next = { ...old, h2Baseline: baseline };
+        await s.setDevice(next);
+        return res.status(200).json({ ok: true, h2Baseline: baseline });
       }
       if (b.action === 'device-control') {
         const old = await s.getDevice();
