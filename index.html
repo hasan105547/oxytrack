@@ -109,6 +109,18 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     </div>
   </div>
 
+  <div class="card" style="margin-top:16px" id="mqStability">
+    <h2>📈 MQ-135 Sensor Stability</h2>
+    <div class="msg">সর্বশেষ ২০টি MQ-135 reading থেকে ওঠানামা দেখায়। এটি শুধু sensor stability check—এটি AQI বা বাতাস নিরাপদ কি না তা নির্ধারণ করে না।</div>
+    <div class="analysis-meta">
+      <div><label>Readings checked</label><b id="stabilityCount">0</b></div>
+      <div><label>Average ADC</label><b id="stabilityAverage">—</b></div>
+      <div><label>Min / Max ADC</label><b id="stabilityRange">—</b></div>
+      <div><label>Variation</label><b id="stabilityVariation">—</b></div>
+    </div>
+    <div class="analysis-result" id="stabilityResult" aria-live="polite">MQ-135 reading-এর অপেক্ষায়…</div>
+  </div>
+
   <div class="card" style="margin-top:16px" id="sampleAnalysis">
     <h2>🧪 MQ-135 Final Air Check</h2>
     <div class="msg">Start collection চাপলে এরপর থেকে যতগুলো নতুন MQ-135 sample আসবে, সবগুলো জমা হবে। Finish চাপলে sample সংখ্যার average দিয়ে একটি final status দেখাবে। নির্দিষ্ট sample সংখ্যা লাগবে না।</div>
@@ -177,8 +189,40 @@ $('sensor').onchange = onSensor; onSensor();
 /* ---------- result box ---------- */
 function showResult(rd, text){
   $('rVal').textContent = rd ? Number(rd.value).toFixed(2) + ' ' + (rd.unit || '') : '--';
-  $('rCat').textContent = text || (rd ? rd.status + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai');
+  const label = rd && rd.sensor === 'MQ-135' ? 'Estimated relative response · ' : '';
+  $('rCat').textContent = text || (rd ? label + (rd.status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai');
   $('result').style.background = rd && rd.status ? (SC[rd.status] || '#64748b') : '#64748b';
+}
+
+function renderStability(){
+  const configuredLoc = ($('deviceLoc').value || '').trim().toLowerCase();
+  let list = reads.filter(rd => rd.sensor === 'MQ-135' && Number.isFinite(Number(rd.value)));
+  if(configuredLoc){
+    const matching = list.filter(rd => String(rd.location || '').trim().toLowerCase() === configuredLoc);
+    if(matching.length) list = matching;
+  }
+  const vals = list.slice(0, 20).map(rd => Number(rd.value));
+  $('stabilityCount').textContent = vals.length;
+  if(!vals.length){
+    $('stabilityAverage').textContent = '—';
+    $('stabilityRange').textContent = '—';
+    $('stabilityVariation').textContent = '—';
+    $('stabilityResult').textContent = 'এখনো কোনো MQ-135 reading পাওয়া যায়নি।';
+    return;
+  }
+  const avg = vals.reduce((a,b)=>a+b,0) / vals.length;
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const variation = avg > 0 ? ((hi - lo) / avg) * 100 : null;
+  $('stabilityAverage').textContent = avg.toFixed(1);
+  $('stabilityRange').textContent = lo.toFixed(0) + ' / ' + hi.toFixed(0);
+  $('stabilityVariation').textContent = variation == null ? '—' : variation.toFixed(1) + '%';
+  if(vals.length < 5){
+    $('stabilityResult').textContent = 'আরও reading দরকার। অন্তত ৫টি reading হলে ওঠানামা দেখানো যাবে।';
+  } else if(variation <= 10){
+    $('stabilityResult').textContent = 'কম ওঠানামা দেখা যাচ্ছে। এটি কেবল সাম্প্রতিক readings-এর stability indication; sensor calibration বা air-safety confirmation নয়।';
+  } else {
+    $('stabilityResult').textContent = 'বেশি ওঠানামা দেখা যাচ্ছে। Sensor response এখনো স্থির নয়; baseline সেট কোরো না।';
+  }
 }
 
 /* ---------- diagram ---------- */
@@ -296,7 +340,7 @@ async function deviceControl(payload){
   $('deviceName').value = j.device.name;
   $('deviceLoc').value = j.device.location;
   $('deviceStatus').textContent = 'Device ' + (j.device.enabled ? 'STARTED' : 'STOPPED') + ' · ' + j.device.name + ' · ' + j.device.location;
-  $('baselineStatus').textContent = j.device.airBaseline > 0 ? 'Clean-air baseline: ' + Number(j.device.airBaseline).toFixed(0) + ' ADC' : 'Baseline not set yet.';
+  $('baselineStatus').textContent = j.device.airBaseline > 0 ? 'Experimental reference: ' + Number(j.device.airBaseline).toFixed(0) + ' ADC' : 'Baseline not set yet.';
   return j.device;
 }
 async function loadDeviceControl(){
@@ -307,7 +351,7 @@ async function loadDeviceControl(){
     $('deviceName').value = j.name || 'MQ-135';
     $('deviceLoc').value = j.location || 'Lab Room 2';
     $('deviceStatus').textContent = 'Device ' + (j.enabled ? 'STARTED' : 'STOPPED') + ' · ' + $('deviceName').value + ' · ' + $('deviceLoc').value;
-    $('baselineStatus').textContent = j.airBaseline > 0 ? 'Clean-air baseline: ' + Number(j.airBaseline).toFixed(0) + ' ADC' : 'Baseline not set yet.';
+    $('baselineStatus').textContent = j.airBaseline > 0 ? 'Experimental reference: ' + Number(j.airBaseline).toFixed(0) + ' ADC' : 'Baseline not set yet.';
   }catch(e){ $('deviceStatus').textContent = 'Control load failed: ' + e.message; }
 }
 $('deviceSave').onclick = async () => {
@@ -422,6 +466,7 @@ async function load(){
     const cur = $('sFilter').value;
     $('sFilter').innerHTML = '<option value="">Shob sensor</option>' + [...new Set(rows.map((x) => x.sensor))].sort().map((s) => '<option' + (s === cur ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
     if(!session) showResult(reads[0] || null);
+    renderStability();
     if(!chart.id && reads[0]) chart.id = rowId(reads[0].location, reads[0].sensor);
     if(!session) await fetchChartPts();
     renderRows(); drawChart();
