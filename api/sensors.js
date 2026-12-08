@@ -29,7 +29,18 @@ const LIMITS = {
   'DHT11': [[15, 'Cold'], [25, 'Comfortable'], [35, 'Warm']],
 };
 const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MQ-8': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
-const statusFor = (sensor, v) => { if (sensor === 'MQ-135') return 'Raw reading'; for (const [m, s] of LIMITS[sensor]) if (v <= m) return s; return LAST[sensor]; };
+const statusFor = (sensor, v, airBaseline) => {
+  if (sensor === 'MQ-135') {
+    if (!(Number(airBaseline) > 0)) return 'Baseline needed';
+    const ratio = Number(v) / Number(airBaseline);
+    if (ratio <= 1.15) return 'Healthy';
+    if (ratio <= 1.35) return 'Moderate';
+    if (ratio <= 1.75) return 'Unhealthy';
+    return 'Very Unhealthy';
+  }
+  for (const [m, s] of LIMITS[sensor]) if (v <= m) return s;
+  return LAST[sensor];
+};
 
 const keyOf = (loc, sensor) => String(loc).trim().toLowerCase() + '|' + sensor;
 const num = (v) => (v === '' || v == null || !isFinite(Number(v)) ? null : Number(v));
@@ -74,7 +85,7 @@ async function getRedis() {
   return client;
 }
 
-const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: true, location: 'Lab Room 2', name: 'MQ-135' } });
+const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: true, location: 'Lab Room 2', name: 'MQ-135', airBaseline: null } });
 
 async function store() {
   const r = await getRedis();
@@ -82,7 +93,7 @@ async function store() {
     if (!mem.rows) { mem.rows = {}; SEED.forEach((x) => (mem.rows[x.id] = { ...x })); }
     return {
       persistent: false,
-      getDevice: async () => mem.device,
+      getDevice: async () => ({ airBaseline: null, ...mem.device }),
       setDevice: async (v) => { mem.device = v; },
       rows: async () => Object.values(mem.rows),
       get: async (id) => mem.rows[id] || null,
@@ -106,7 +117,7 @@ async function store() {
   }
   return {
     persistent: true,
-    getDevice: async () => { const v = await r.get(DEVICE); return v ? JSON.parse(v) : { enabled: true, location: 'Lab Room 2', name: 'MQ-135' }; },
+    getDevice: async () => { const v = await r.get(DEVICE); return v ? { airBaseline: null, ...JSON.parse(v) } : { enabled: true, location: 'Lab Room 2', name: 'MQ-135', airBaseline: null }; },
     setDevice: async (v) => { await r.set(DEVICE, JSON.stringify(v)); },
     rows: async () => Object.values(await r.hGetAll(ROWS)).map((s) => JSON.parse(s)),
     get: async (id) => { const s = await r.hGet(ROWS, id); return s ? JSON.parse(s) : null; },
@@ -143,6 +154,14 @@ module.exports = async (req, res) => {
     }
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+      if (b.action === 'set-air-baseline') {
+        const baseline = num(b.value);
+        if (baseline == null || baseline <= 0) return res.status(400).json({ error: 'Valid MQ-135 ADC baseline dite hobe' });
+        const old = await s.getDevice();
+        const next = { ...old, airBaseline: baseline };
+        await s.setDevice(next);
+        return res.status(200).json({ ok: true, airBaseline: baseline });
+      }
       if (b.action === 'device-control') {
         const old = await s.getDevice();
         const next = {
@@ -189,9 +208,10 @@ module.exports = async (req, res) => {
           row.hn = hn + 1;
         }
       }
-      row.status = statusFor(sensor, row.avg);
+      const deviceCfg = sensor === 'MQ-135' ? await s.getDevice() : null;
+      row.status = statusFor(sensor, row.avg, deviceCfg && deviceCfg.airBaseline);
       await s.set(row);
-      const reading = { t: new Date().toISOString(), location: row.location, sensor, deviceName: deviceName || row.deviceName || '', unit: cat.unit, value, humidity: hum, status: statusFor(sensor, value) };
+      const reading = { t: new Date().toISOString(), location: row.location, sensor, deviceName: deviceName || row.deviceName || '', unit: cat.unit, value, humidity: hum, status: statusFor(sensor, value, deviceCfg && deviceCfg.airBaseline) };
       await s.push(reading, id);
       return res.status(201).json({ row, reading });
     }
