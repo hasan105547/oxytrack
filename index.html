@@ -135,15 +135,15 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 
   <div class="card" style="margin-top:16px" id="mq8Metrics">
     <h2>🧪 MQ-8 Hydrogen (H₂) Response Monitor</h2>
-    <div class="msg">MQ-8-এর raw ADC এবং saved reference-এর তুলনায় পরিবর্তন দেখায়। এটি Hydrogen PPM, leak alarm বা certified safety detector নয়।</div>
+    <div class="msg">MQ-8-এর raw ADC এবং saved reference-এর তুলনায় পরিবর্তন দেখায়। ADC পরিবর্তন একা Hydrogen-এর উপস্থিতি বা concentration প্রমাণ করে না। এটি Hydrogen PPM, leak alarm বা certified safety detector নয়।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
-      <div><label>Relative H₂ Response</label><b id="mq8Response">—</b></div>
+      <div><label>ADC Change vs Reference</label><b id="mq8Response">—</b></div>
       <div><label>Reference Comparison</label><b id="mq8Status">Reference needed</b></div>
     </div>
     <div class="analysis-actions"><button id="setH2Reference" class="ghost">Set current ADC as reference</button></div>
     <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference not set yet.</div>
-    <div class="baseline-note">Reference comparison is experimental only. MQ-8 is cross-sensitive and requires proper gas calibration and independent validation for concentration measurement. Do not rely on this project for leak safety.</div>
+    <div class="baseline-note">এই comparison experimental ADC reference মাত্র; ADC বাড়া বা কমা দিয়ে Hydrogen concentration নির্ধারণ করা যায় না। MQ-8 cross-sensitive। নির্ভরযোগ্য concentration measurement-এর জন্য gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
   </div>
 
   <div class="card" style="margin-top:16px" id="sampleAnalysis">
@@ -185,7 +185,7 @@ const SENSORS = [
   {id:'MQ-135', label:'MQ-135 (raw analog reading)', unit:'ADC', preheat:180, measures:'raw analog signal; not calibrated ppm'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ppm', preheat:180, measures:'LPG / natural gas'},
   {id:'MQ-7', label:'MQ-7 (Carbon Monoxide)', unit:'ppm', preheat:180, measures:'carbon monoxide'},
-  {id:'MQ-8', label:'MQ-8 (Hydrogen)', unit:'ppm', preheat:180, measures:'hydrogen'},
+  {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive raw ADC)', unit:'ADC', preheat:180, measures:'hydrogen-sensitive analog response; not calibrated ppm'},
   {id:'MH-Z19B', label:'MH-Z19B (NDIR CO₂)', unit:'ppm', preheat:180, measures:'CO₂ (NDIR)'},
   {id:'DHT11', label:'DHT11 (Temperature & Humidity)', unit:'°C', preheat:2, measures:'temperature & humidity'},
 ];
@@ -226,7 +226,7 @@ function renderMq8Metrics(){
   if(!rd){
     $('mq8RawAdc').textContent = '—';
     $('mq8Response').textContent = '—';
-    $('mq8Status').textContent = 'No reading';
+    $('mq8Status').textContent = 'No MQ-8 reading';
     return;
   }
   const adc = Number(rd.value);
@@ -236,9 +236,9 @@ function renderMq8Metrics(){
     $('mq8Status').textContent = 'Reference needed';
     return;
   }
-  const ratio = adc / h2Baseline;
-  $('mq8Response').textContent = ratio.toFixed(2) + '× reference';
-  $('mq8Status').textContent = ratio > 1.10 ? 'Above reference (investigate)' : 'At / near reference';
+  const change = ((adc - h2Baseline) / h2Baseline) * 100;
+  $('mq8Response').textContent = (change > 0 ? '+' : '') + change.toFixed(1) + '% ADC change';
+  $('mq8Status').textContent = Math.abs(change) >= 10 ? 'ADC changed from reference' : 'ADC near reference';
 }
 function renderMq135Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-135');
