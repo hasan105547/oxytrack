@@ -127,7 +127,14 @@ module.exports = async (req, res) => {
   try {
     const s = await store();
     if (req.method === 'GET') {
-      if (req.query && req.query.action === 'device-config') return res.status(200).json(await s.getDevice());
+      if (req.query && req.query.action === 'device-config') {
+        const cfg = await s.getDevice();
+        if (req.query.format === 'text') {
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          return res.status(200).send((cfg.enabled ? '1' : '0') + '\\n' + cfg.location + '\\n' + cfg.name);
+        }
+        return res.status(200).json(cfg);
+      }
       if (req.query && req.query.id) return res.status(200).json({ readings: await s.readsFor(String(req.query.id)) });
       const rows = await s.rows();
       const alive = new Set(rows.map((x) => x.id));
