@@ -39,6 +39,7 @@ tr.sel td{background:rgba(14,165,164,.13)}
 details summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:12px}
 pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
 .baseline-note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45}
+.analysis-meta{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0}.analysis-meta b{font-size:20px;display:block}.analysis-result{padding:14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);margin-top:12px}.analysis-actions{display:flex;gap:8px;flex-wrap:wrap}
 .warn{background:#f59e0b22;border:1px solid #f59e0b;color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none}
 </style>
 </head>
@@ -106,6 +107,22 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
       <h2 style="margin-top:18px" id="chartTitle">Diagram</h2>
       <svg id="chart" viewBox="0 0 400 150" width="100%" style="display:block"></svg>
     </div>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="sampleAnalysis">
+    <h2>🧪 MQ-135 Final Air Check</h2>
+    <div class="msg">Start collection চাপলে এরপর থেকে যতগুলো নতুন MQ-135 sample আসবে, সবগুলো জমা হবে। Finish চাপলে sample সংখ্যার average দিয়ে একটি final status দেখাবে। নির্দিষ্ট sample সংখ্যা লাগবে না।</div>
+    <div class="analysis-actions" style="margin-top:12px">
+      <button id="analysisStart">▶ Start collecting</button>
+      <button id="analysisFinish" class="ghost" disabled>■ Finish & show result</button>
+    </div>
+    <div class="analysis-meta">
+      <div><label>Collected samples</label><b id="analysisCount">0</b></div>
+      <div><label>Average ADC</label><b id="analysisAverage">—</b></div>
+      <div><label>Min / Max ADC</label><b id="analysisRange">—</b></div>
+    </div>
+    <div class="analysis-result" id="analysisFinal" aria-live="polite">Collection এখনো শুরু হয়নি।</div>
+    <div class="baseline-note">এটি MQ-135-এর relative sensor response; official AQI, নির্দিষ্ট pollutant ppm বা medical-grade measurement নয়। Baseline ও threshold পরীক্ষামূলক।</div>
   </div>
 
   <div class="card" style="margin-top:16px">
@@ -319,6 +336,81 @@ $('setBaseline').onclick = async () => {
 };
 loadDeviceControl();
 
+
+/* ---------- MQ-135 sample collection and final result ---------- */
+let analysis = null;
+let analysisBaseline = null;
+const analysisSeen = new Set();
+function renderAnalysis(){
+  const vals = analysis ? analysis.values : [];
+  $('analysisCount').textContent = vals.length;
+  $('analysisAverage').textContent = vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : '—';
+  $('analysisRange').textContent = vals.length ? Math.min(...vals).toFixed(0) + ' / ' + Math.max(...vals).toFixed(0) : '—';
+}
+function mq135Status(avg, baseline){
+  if(!(Number(baseline) > 0)) return 'Baseline needed';
+  const ratio = avg / Number(baseline);
+  if(ratio <= 1.15) return 'Healthy';
+  if(ratio <= 1.35) return 'Moderate';
+  if(ratio <= 1.75) return 'Unhealthy';
+  return 'Very Unhealthy';
+}
+function acceptAnalysisReadings(list){
+  if(!analysis || !analysis.active) return;
+  const fresh = list.filter(rd => rd.sensor === 'MQ-135' && rd.t &&
+    new Date(rd.t).getTime() >= analysis.startedAt &&
+    !analysisSeen.has(rd.t));
+  fresh.sort((a,b) => new Date(a.t)-new Date(b.t));
+  for(const rd of fresh){
+    analysisSeen.add(rd.t);
+    const v = Number(rd.value);
+    if(Number.isFinite(v)) analysis.values.push(v);
+  }
+  renderAnalysis();
+  if(fresh.length) $('analysisFinal').textContent = 'Collecting… ' + analysis.values.length + 'টি sample পাওয়া গেছে। Finish চাপলে final result দেখাবে।';
+}
+async function pollAnalysis(){
+  if(!analysis || !analysis.active) return;
+  try{
+    const r = await fetch('/api/sensors');
+    const j = await r.json();
+    if(r.ok) acceptAnalysisReadings(j.readings || []);
+  }catch(e){
+    $('analysisFinal').textContent = 'Reading fetch করা যায়নি: ' + e.message;
+  }
+}
+$('analysisStart').onclick = async () => {
+  if(analysis && analysis.active) return;
+  try{
+    const r = await fetch('/api/sensors?action=device-config');
+    const j = await r.json();
+    analysisBaseline = Number(j.airBaseline) > 0 ? Number(j.airBaseline) : null;
+  }catch(e){ analysisBaseline = null; }
+  analysisSeen.clear();
+  analysis = {active:true, startedAt:Date.now(), values:[]};
+  $('analysisStart').disabled = true;
+  $('analysisFinish').disabled = false;
+  $('analysisFinal').textContent = 'Collecting new MQ-135 readings…';
+  renderAnalysis();
+  await pollAnalysis();
+};
+$('analysisFinish').onclick = () => {
+  if(!analysis || !analysis.active) return;
+  analysis.active = false;
+  const vals = analysis.values;
+  $('analysisStart').disabled = false;
+  $('analysisFinish').disabled = true;
+  renderAnalysis();
+  if(!vals.length){
+    $('analysisFinal').textContent = 'কোনো নতুন MQ-135 sample পাওয়া যায়নি। Device চালু আছে এবং website-এ reading আসছে কি না দেখো, তারপর আবার Start collecting চাপো।';
+    return;
+  }
+  const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+  const status = mq135Status(avg, analysisBaseline);
+  const color = SC[status] || '#64748b';
+  $('analysisFinal').innerHTML = '<strong style="color:' + color + '">' + esc(status) + '</strong><div class="msg">Final result from ' + vals.length + ' sample(s) · Average: ' + avg.toFixed(1) + ' ADC · Baseline: ' + (analysisBaseline ? analysisBaseline.toFixed(1) + ' ADC' : 'not set') + '</div>';
+};
+setInterval(pollAnalysis, 2000);
 
 /* ---------- load from server ---------- */
 async function load(){
