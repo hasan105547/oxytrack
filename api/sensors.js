@@ -8,7 +8,7 @@
 const { createClient } = require('redis');
 
 const P = 'oxytrack:';
-const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors';
+const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors', DEVICE = P + 'device_control';
 
 const CATALOG = [
   { id: 'MQ-135', label: 'MQ-135 (raw analog reading; not gas-specific ppm)', unit: 'ADC' },
@@ -74,7 +74,7 @@ async function getRedis() {
   return client;
 }
 
-const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {} });
+const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: true, location: 'Lab Room 2', name: 'MQ-135' } });
 
 async function store() {
   const r = await getRedis();
@@ -82,6 +82,8 @@ async function store() {
     if (!mem.rows) { mem.rows = {}; SEED.forEach((x) => (mem.rows[x.id] = { ...x })); }
     return {
       persistent: false,
+      getDevice: async () => mem.device,
+      setDevice: async (v) => { mem.device = v; },
       rows: async () => Object.values(mem.rows),
       get: async (id) => mem.rows[id] || null,
       set: async (row) => { mem.rows[row.id] = row; },
@@ -104,6 +106,8 @@ async function store() {
   }
   return {
     persistent: true,
+    getDevice: async () => { const v = await r.get(DEVICE); return v ? JSON.parse(v) : { enabled: true, location: 'Lab Room 2', name: 'MQ-135' }; },
+    setDevice: async (v) => { await r.set(DEVICE, JSON.stringify(v)); },
     rows: async () => Object.values(await r.hGetAll(ROWS)).map((s) => JSON.parse(s)),
     get: async (id) => { const s = await r.hGet(ROWS, id); return s ? JSON.parse(s) : null; },
     set: async (row) => { await r.hSet(ROWS, row.id, JSON.stringify(row)); },
@@ -123,6 +127,7 @@ module.exports = async (req, res) => {
   try {
     const s = await store();
     if (req.method === 'GET') {
+      if (req.query && req.query.action === 'device-config') return res.status(200).json(await s.getDevice());
       if (req.query && req.query.id) return res.status(200).json({ readings: await s.readsFor(String(req.query.id)) });
       const rows = await s.rows();
       const alive = new Set(rows.map((x) => x.id));
@@ -131,6 +136,16 @@ module.exports = async (req, res) => {
     }
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+      if (b.action === 'device-control') {
+        const old = await s.getDevice();
+        const next = {
+          enabled: typeof b.enabled === 'boolean' ? b.enabled : old.enabled,
+          location: String(b.location ?? old.location).trim().slice(0, 80) || old.location,
+          name: String(b.name ?? old.name).trim().slice(0, 40) || old.name,
+        };
+        await s.setDevice(next);
+        return res.status(200).json({ ok: true, device: next });
+      }
       if (b.action === 'delete') {
         const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).slice(0, 2000);
         for (const id of ids) await s.del(id);
