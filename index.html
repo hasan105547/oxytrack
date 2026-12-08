@@ -107,9 +107,9 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SC = {Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626',Hazardous:'#7f1d1d'};
+const SC = {'Raw reading':'#64748b',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626',Hazardous:'#7f1d1d'};
 const SENSORS = [
-  {id:'MQ-135', label:'MQ-135 (Air Quality / CO₂, NH₃, benzene)', unit:'ppm', preheat:180, measures:'air quality (CO₂, NH₃, benzene)'},
+  {id:'MQ-135', label:'MQ-135 (raw analog reading)', unit:'ADC', preheat:180, measures:'raw analog signal; not calibrated ppm'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ppm', preheat:180, measures:'LPG / natural gas'},
   {id:'MQ-7', label:'MQ-7 (Carbon Monoxide)', unit:'ppm', preheat:180, measures:'carbon monoxide'},
   {id:'MQ-8', label:'MQ-8 (Hydrogen)', unit:'ppm', preheat:180, measures:'hydrogen'},
@@ -128,7 +128,7 @@ const chart = { id: null, pts: [] };
 
 $('sensor').innerHTML = SENSORS.map((s) => '<option value="'+esc(s.id)+'">'+esc(s.label)+'</option>').join('');
 $('snip').textContent = 'POST ' + window.location.origin + '/api/sensors\nContent-Type: application/json\n\n'
-  + '{"location":"Lab Room 2","sensor":"MQ-135","value":14.2}\n\n'
+  + '{"location":"Lab Room 2","sensor":"MQ-135","value":210}\n\n'
   + 'DHT11 hole:\n{"location":"Lab Room 2","sensor":"DHT11","value":29.4,"humidity":78}';
 
 function onSensor(){
