@@ -38,6 +38,7 @@ tr.sel td{background:rgba(14,165,164,.13)}
 .tools input,.tools select{width:auto;flex:1;min-width:140px}
 details summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:12px}
 pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+.baseline-note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45}
 .warn{background:#f59e0b22;border:1px solid #f59e0b;color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none}
 </style>
 </head>
@@ -71,6 +72,9 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
             <button id="deviceSave" class="ghost">Save name</button>
           </div>
           <div class="msg" id="deviceStatus">ESP8266 control status loading…</div>
+          <div><button id="setBaseline" class="ghost">Set current reading as clean-air baseline</button></div>
+          <div class="baseline-note" id="baselineStatus">MQ-135 baseline loading…</div>
+          <div class="baseline-note">Status is a relative MQ-135 sensor-response indicator, not an official AQI or medical-grade air-quality measurement. Set the baseline only when the surrounding air is known to be relatively clean.</div>
         </div>
         <p class="msg">Website theke Start/Stop control pete ESP8266-er updated firmware lagbe. Device server theke control check korbe.</p>
       </details>
@@ -122,7 +126,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SC = {'Raw reading':'#64748b',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626',Hazardous:'#7f1d1d'};
+const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
 const SENSORS = [
   {id:'MQ-135', label:'MQ-135 (raw analog reading)', unit:'ADC', preheat:180, measures:'raw analog signal; not calibrated ppm'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ppm', preheat:180, measures:'LPG / natural gas'},
@@ -275,6 +279,7 @@ async function deviceControl(payload){
   $('deviceName').value = j.device.name;
   $('deviceLoc').value = j.device.location;
   $('deviceStatus').textContent = 'Device ' + (j.device.enabled ? 'STARTED' : 'STOPPED') + ' · ' + j.device.name + ' · ' + j.device.location;
+  $('baselineStatus').textContent = j.device.airBaseline > 0 ? 'Clean-air baseline: ' + Number(j.device.airBaseline).toFixed(0) + ' ADC' : 'Baseline not set yet.';
   return j.device;
 }
 async function loadDeviceControl(){
@@ -285,6 +290,7 @@ async function loadDeviceControl(){
     $('deviceName').value = j.name || 'MQ-135';
     $('deviceLoc').value = j.location || 'Lab Room 2';
     $('deviceStatus').textContent = 'Device ' + (j.enabled ? 'STARTED' : 'STOPPED') + ' · ' + $('deviceName').value + ' · ' + $('deviceLoc').value;
+    $('baselineStatus').textContent = j.airBaseline > 0 ? 'Clean-air baseline: ' + Number(j.airBaseline).toFixed(0) + ' ADC' : 'Baseline not set yet.';
   }catch(e){ $('deviceStatus').textContent = 'Control load failed: ' + e.message; }
 }
 $('deviceSave').onclick = async () => {
@@ -298,6 +304,18 @@ $('deviceStart').onclick = async () => {
 $('deviceStop').onclick = async () => {
   try{ await deviceControl({enabled:false, name:$('deviceName').value, location:$('deviceLoc').value}); }
   catch(e){ $('deviceStatus').textContent = 'Stop failed: ' + e.message; }
+};
+$('setBaseline').onclick = async () => {
+  const latest = reads.find((rd) => rd.sensor === 'MQ-135');
+  if(!latest) { $('baselineStatus').textContent = 'Age MQ-135 reading website-e ashte hobe.'; return; }
+  if(!confirm('Current MQ-135 reading ' + Number(latest.value).toFixed(0) + ' ADC-ke clean-air baseline hisebe set korbe? Nischit hou je ekhankar hawa relatively clean.')) return;
+  try {
+    const r = await fetch('/api/sensors', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'set-air-baseline', value:latest.value})});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || 'Baseline save failed');
+    $('baselineStatus').textContent = 'Clean-air baseline saved: ' + Number(j.airBaseline).toFixed(0) + ' ADC';
+    await load();
+  } catch(e) { $('baselineStatus').textContent = 'Baseline save failed: ' + e.message; }
 };
 loadDeviceControl();
 
