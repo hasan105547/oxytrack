@@ -130,7 +130,7 @@ async function getRedis() {
   return client;
 }
 
-const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: true, location: 'Lab Room 2', name: 'MQ-135', airBaseline: null, h2Baseline: null } });
+const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: true, sensor: 'MQ-135', location: 'Lab Room 2', name: 'MQ-135', airBaseline: null, h2Baseline: null } });
 
 async function store() {
   const r = await getRedis();
@@ -162,7 +162,7 @@ async function store() {
   }
   return {
     persistent: true,
-    getDevice: async () => { const v = await r.get(DEVICE); return v ? { airBaseline: null, h2Baseline: null, ...JSON.parse(v) } : { enabled: true, location: 'Lab Room 2', name: 'MQ-135', airBaseline: null, h2Baseline: null }; },
+    getDevice: async () => { const v = await r.get(DEVICE); return v ? { airBaseline: null, h2Baseline: null, ...JSON.parse(v) } : { enabled: true, sensor: 'MQ-135', location: 'Lab Room 2', name: 'MQ-135', airBaseline: null, h2Baseline: null }; },
     setDevice: async (v) => { await r.set(DEVICE, JSON.stringify(v)); },
     rows: async () => Object.values(await r.hGetAll(ROWS)).map((s) => JSON.parse(s)),
     get: async (id) => { const s = await r.hGet(ROWS, id); return s ? JSON.parse(s) : null; },
@@ -187,7 +187,7 @@ module.exports = async (req, res) => {
         const cfg = await s.getDevice();
         if (req.query.format === 'text') {
           res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-          return res.status(200).send([cfg.enabled ? '1' : '0', cfg.location, cfg.name].join(String.fromCharCode(10)));
+          return res.status(200).send([cfg.enabled ? '1' : '0', cfg.sensor || 'MQ-135', cfg.location, cfg.name].join(String.fromCharCode(10)));
         }
         return res.status(200).json(cfg);
       }
@@ -242,6 +242,7 @@ module.exports = async (req, res) => {
         const old = await s.getDevice();
         const next = {
           enabled: typeof b.enabled === 'boolean' ? b.enabled : old.enabled,
+          sensor: CATALOG.some(c => c.id === String(b.sensor ?? old.sensor ?? 'MQ-135')) ? String(b.sensor ?? old.sensor ?? 'MQ-135') : (old.sensor || 'MQ-135'),
           location: String(b.location ?? old.location).trim().slice(0, 80) || old.location,
           name: String(b.name ?? old.name).trim().slice(0, 40) || old.name,
         };
