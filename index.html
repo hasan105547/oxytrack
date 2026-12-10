@@ -421,7 +421,7 @@ async function deviceControl(payload){
   $('deviceSensor').value = j.device.sensor || 'MQ-135';
   $('deviceName').value = j.device.name;
   $('deviceLoc').value = j.device.location;
-  $('deviceStatus').textContent = 'Device ' + (j.device.enabled ? 'STARTED' : 'STOPPED') + ' · ' + j.device.name + ' · ' + j.device.location;
+  $('deviceStatus').textContent = 'Device ' + (j.device.enabled ? 'STARTED' : 'STOPPED') + ' · ' + j.device.sensor + ' · ' + j.device.location;
   $('baselineStatus').textContent = j.device.airBaseline > 0 ? 'Experimental reference: ' + Number(j.device.airBaseline).toFixed(0) + ' ADC' : 'Baseline not set yet.';
   return j.device;
 }
@@ -433,7 +433,7 @@ async function loadDeviceControl(){
     $('deviceSensor').value = j.sensor || 'MQ-135';
     $('deviceName').value = j.name || 'OxyTrack';
     $('deviceLoc').value = j.location || 'Lab Room 2';
-    $('deviceStatus').textContent = 'Device ' + (j.enabled ? 'STARTED' : 'STOPPED') + ' · ' + $('deviceName').value + ' · ' + $('deviceLoc').value;
+    $('deviceStatus').textContent = 'Device ' + (j.enabled ? 'STARTED' : 'STOPPED') + ' · ' + (j.sensor || 'MQ-135') + ' · ' + $('deviceLoc').value;
     mq135Baseline = Number(j.airBaseline) > 0 ? Number(j.airBaseline) : null;
     h2Baseline = Number(j.h2Baseline) > 0 ? Number(j.h2Baseline) : null;
     $('baselineStatus').textContent = mq135Baseline ? 'Experimental reference: ' + mq135Baseline.toFixed(0) + ' ADC' : 'Baseline not set yet.';
@@ -442,6 +442,15 @@ async function loadDeviceControl(){
     renderMq8Metrics();
   }catch(e){ $('deviceStatus').textContent = 'Control load failed: ' + e.message; }
 }
+$('deviceSensor').onchange = async () => {
+  // Changing sensor saves the selection and stops acquisition until Start is pressed.
+  try {
+    await deviceControl({enabled:false, sensor:$('deviceSensor').value, name:$('deviceName').value, location:$('deviceLoc').value});
+    $('deviceStatus').textContent += ' · Selection saved; press Start';
+  } catch(e) {
+    $('deviceStatus').textContent = 'Sensor selection save failed: ' + e.message;
+  }
+};
 $('deviceSave').onclick = async () => {
   try{ await deviceControl({sensor:$('deviceSensor').value, name:$('deviceName').value, location:$('deviceLoc').value}); $('deviceStatus').textContent += ' · Name/location saved'; }
   catch(e){ $('deviceStatus').textContent = 'Save failed: ' + e.message; }
