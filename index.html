@@ -141,6 +141,8 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
       <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
       <div><label>Response Band</label><b id="mq8Status">Waiting for reading</b></div>
     </div>
+    <div class="analysis-actions"><button id="setH2Reference" class="ghost">Save experimental ADC reference</button></div>
+    <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference is optional and does not calibrate gas concentration.</div>
     <div class="baseline-note">Response bands: Low 0–24.9%, Average 25–49.9%, Elevated 50–74.9%, High 75–100%.</div>
     <div class="baseline-note">*Estimated PPM হলো ADC × (1000/1023) linear display scaling; প্রকৃত PPM নয়। এই comparison experimental ADC reference মাত্র; ADC বাড়া বা কমা দিয়ে Hydrogen concentration নির্ধারণ করা যায় না। MQ-8 cross-sensitive। নির্ভরযোগ্য concentration measurement-এর জন্য gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
   </div>
