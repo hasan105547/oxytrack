@@ -28,6 +28,26 @@ const LIMITS = {
   'DHT11': [[15, 'Cold'], [25, 'Comfortable'], [35, 'Warm']],
 };
 const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
+
+// Presentation-only linear scaling for legacy uncalibrated MQ ADC readings.
+// Stored source values remain raw ADC. This is NOT a physical gas-ppm calibration.
+function displayReading(rd) {
+  if (!rd) return rd;
+  if ((rd.sensor === 'MQ-135' || rd.sensor === 'MQ-8') && String(rd.unit).toUpperCase() === 'ADC') {
+    return { ...rd, rawADC: Number(rd.value), value: Number(rd.value) * (1000 / 1023), unit: 'Estimated PPM*' };
+  }
+  return rd;
+}
+function displayRow(row) {
+  if (!row) return row;
+  if ((row.sensor === 'MQ-135' || row.sensor === 'MQ-8') && String(row.unit).toUpperCase() === 'ADC') {
+    const scale = v => v == null ? null : Number(v) * (1000 / 1023);
+    return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
+      min: scale(row.min), max: scale(row.max), avg: scale(row.avg), unit: 'Estimated PPM*' };
+  }
+  return row;
+}
+
 // IQR filter: remove isolated statistical outliers from display summaries/plots.
 // Keep all original readings in storage; filtering never deletes source data.
 function iqrFilter(readings) {
@@ -166,7 +186,7 @@ module.exports = async (req, res) => {
       const isPpmRecord = (x) => String(x && x.unit || '').trim().toLowerCase() === 'ppm';
       if (req.query && req.query.id) {
         const source = (await s.readsFor(String(req.query.id))).filter((rd) => !isPpmRecord(rd));
-        const readings = iqrFilter(source);
+        const readings = iqrFilter(source).map(displayReading);
         return res.status(200).json({ readings, sourceCount: source.length, filteredCount: source.length - readings.length });
       }
       const sourceRows = (await s.rows()).filter((row) => !isPpmRecord(row));
@@ -181,15 +201,15 @@ module.exports = async (req, res) => {
         const humidityVals = kept.map(rd => num(rd.humidity)).filter(v => v != null);
         const avg = vals.reduce((a,b) => a+b, 0) / vals.length;
         const deviceCfg = row.sensor === 'MQ-135' ? await s.getDevice() : null;
-        rows.push({ ...row, min: Math.min(...vals), max: Math.max(...vals), avg,
+        rows.push(displayRow({ ...row, min: Math.min(...vals), max: Math.max(...vals), avg,
           samples: kept.length,
           humidity: humidityVals.length ? humidityVals.reduce((a,b)=>a+b,0)/humidityVals.length : null,
           hn: humidityVals.length,
-          status: statusFor(row.sensor, avg, deviceCfg && deviceCfg.airBaseline) });
+          status: statusFor(row.sensor, avg, deviceCfg && deviceCfg.airBaseline) }));
       }
       const alive = new Set(rows.map((x) => x.id));
       const allRecent = (await s.reads()).filter((rd) => alive.has(keyOf(rd.location, rd.sensor)) && !isPpmRecord(rd));
-      const readings = allRecent.filter(rd => allowedTimes.has(rd.t + '|' + keyOf(rd.location, rd.sensor)));
+      const readings = allRecent.filter(rd => allowedTimes.has(rd.t + '|' + keyOf(rd.location, rd.sensor))).map(displayReading);
       return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows, readings });
     }
     if (req.method === 'POST') {
@@ -261,7 +281,7 @@ module.exports = async (req, res) => {
       await s.set(row);
       const reading = { t: new Date().toISOString(), location: row.location, sensor, deviceName: deviceName || row.deviceName || '', unit: cat.unit, value, humidity: hum, status: statusFor(sensor, value, deviceCfg && deviceCfg.airBaseline) };
       await s.push(reading, id);
-      return res.status(201).json({ row, reading });
+      return res.status(201).json({ row: displayRow(row), reading: displayReading(reading) });
     }
     if (req.method === 'DELETE') {
       await s.del((req.query && req.query.id) || '');
