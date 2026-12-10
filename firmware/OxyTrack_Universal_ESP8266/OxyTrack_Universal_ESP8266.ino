@@ -1,187 +1,143 @@
+/*
+  OxyTrack ESP8266 - MQ-8 raw ADC firmware
+  Board: Flying Fish UNO R3 + ESP8266 combo (ESP8266 side)
+  Select Generic ESP8266 Module in Arduino IDE.
+  Replace Wi-Fi placeholders with the same credentials already used by your board.
+  A0 input voltage limit depends on the combo-board divider. Verify the board limit
+  before connecting a sensor output; do not assume A0 accepts 3.3V.
+*/
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecure.h>
-#include <SoftwareSerial.h>
-#include <DHT.h>
-
-// Libraries needed in Arduino IDE:
-// Required library: DHT sensor library by Adafruit (+ Adafruit Unified Sensor)
-#define DHTPIN D5
-#define DHTTYPE DHT11
-#define MHZ_RX D6
-#define MHZ_TX D7
 
 const char* SERVER_URL = "https://oxytrack-peach.vercel.app/api/sensors";
 const char* WIFI_SSID = "YOUR_WIFI_NAME";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
-WiFiClientSecure secureClient;
-DHT dht(DHTPIN, DHTTYPE);
-SoftwareSerial mhzSerial(MHZ_RX, MHZ_TX);
-
-String selectedSensor = "MQ-135";
+WiFiClientSecure tls;
+String sensorName = "MQ-8";
 String locationName = "Lab Room 2";
 String deviceName = "OxyTrack";
 bool deviceEnabled = false;
+unsigned long lastConfigMs = 0;
+unsigned long lastReadMs = 0;
+const unsigned long CONFIG_MS = 2000;
+const unsigned long READ_MS = 5000;
 
-unsigned long lastConfigCheck = 0;
-unsigned long lastReading = 0;
-const unsigned long CONFIG_INTERVAL = 3000;
-const unsigned long READING_INTERVAL = 5000;
-
-void connectWiFi() {
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.print("\nConnecting to Wi-Fi: ");
-  Serial.println(WIFI_SSID);
-
-  // Retry using the credentials stored in this sketch.
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-    yield();
-  }
-
-  Serial.println("\nWi-Fi connected!");
-  Serial.print("IP: ");
-  Serial.println(WiFi.localIP());
-}
-
-String lineAt(const String& text, int wanted) {
+String getLine(const String& body, int index) {
   int start = 0;
-  for (int i = 0; i < wanted; i++) {
-    int p = text.indexOf('\n', start);
+  for (int i = 0; i < index; i++) {
+    int p = body.indexOf('\n', start);
     if (p < 0) return "";
     start = p + 1;
   }
-  int end = text.indexOf('\n', start);
-  if (end < 0) end = text.length();
-  String out = text.substring(start, end);
-  out.trim();
-  return out;
+  int end = body.indexOf('\n', start);
+  if (end < 0) end = body.length();
+  String s = body.substring(start, end);
+  s.trim();
+  return s;
 }
 
-void checkDeviceConfig() {
-  if (WiFi.status() != WL_CONNECTED) return;
+bool connectWiFi() {
+  if (WiFi.status() == WL_CONNECTED) return true;
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print("Connecting Wi-Fi");
+  unsigned long started = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - started < 20000) {
+    delay(300);
+    Serial.print(".");
+    yield();
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("\nWi-Fi connection FAILED");
+    return false;
+  }
+  Serial.println("\nWi-Fi connected");
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+  return true;
+}
+
+void fetchDeviceConfig() {
+  if (!connectWiFi()) return;
   HTTPClient http;
-  secureClient.setInsecure(); // Demo TLS; production should validate server certificate.
+  tls.setInsecure(); // HTTPS encryption without certificate verification.
   String url = String(SERVER_URL) + "?action=device-config&format=text";
-  if (!http.begin(secureClient, url)) return;
+  if (!http.begin(tls, url)) {
+    Serial.println("Config request could not start");
+    return;
+  }
   int code = http.GET();
   if (code == HTTP_CODE_OK) {
     String body = http.getString();
-    deviceEnabled = lineAt(body, 0) == "1";
-    String nextSensor = lineAt(body, 1);
-    if (nextSensor.length()) selectedSensor = nextSensor;
-    String nextLocation = lineAt(body, 2);
+    String enabledLine = getLine(body, 0);
+    String nextSensor = getLine(body, 1);
+    String nextLocation = getLine(body, 2);
+    String nextName = getLine(body, 3);
+    deviceEnabled = (enabledLine == "1");
+    if (nextSensor.length()) sensorName = nextSensor;
     if (nextLocation.length()) locationName = nextLocation;
-    String nextName = lineAt(body, 3);
     if (nextName.length()) deviceName = nextName;
-    Serial.println("\n--- OxyTrack device config ---");
-    Serial.println("State: " + String(deviceEnabled ? "STARTED" : "STOPPED"));
-    Serial.println("Sensor: " + selectedSensor);
-    Serial.println("Location: " + locationName);
+    Serial.print("Device state: ");
+    Serial.println(deviceEnabled ? "STARTED" : "STOPPED");
+    Serial.print("Sensor: "); Serial.println(sensorName);
+    Serial.print("Location: "); Serial.println(locationName);
   } else {
-    Serial.printf("Config HTTP: %d\n", code);
+    Serial.print("Config HTTP error: ");
+    Serial.println(code);
+    if (code > 0) Serial.println(http.getString());
+    // Fail closed: never keep sending if the server cannot confirm START.
+    deviceEnabled = false;
   }
   http.end();
 }
 
-bool readMHZ19(int &ppm) {
-  while (mhzSerial.available()) mhzSerial.read();
-  byte cmd[9] = {0xFF, 0x01, 0x86, 0, 0, 0, 0, 0, 0x79};
-  mhzSerial.write(cmd, 9);
-  mhzSerial.flush();
-  byte response[9];
-  unsigned long started = millis();
-  int count = 0;
-  while (millis() - started < 1000 && count < 9) {
-    if (mhzSerial.available()) response[count++] = mhzSerial.read();
-    yield();
-  }
-  if (count != 9 || response[0] != 0xFF || response[1] != 0x86) return false;
-  byte sum = 0;
-  for (int i = 1; i < 8; i++) sum += response[i];
-  byte checksum = 0xFF - sum + 1;
-  if (checksum != response[8]) return false;
-  ppm = ((int)response[2] << 8) | response[3];
-  return true;
-}
+void sendMQ8Reading() {
+  if (!deviceEnabled || sensorName != "MQ-8") return;
+  if (!connectWiFi()) return;
 
-bool readSensor(float &value, float &humidity, bool &hasHumidity) {
-  humidity = 0;
-  hasHumidity = false;
-  if (selectedSensor == "MQ-135" || selectedSensor == "MQ-5" ||
-      selectedSensor == "MQ-7" || selectedSensor == "MQ-8") {
-    value = analogRead(A0); // Raw ADC only; NOT calibrated gas concentration.
-    return true;
-  }
-  if (selectedSensor == "DHT11") {
-    float t = dht.readTemperature();
-    float h = dht.readHumidity();
-    if (isnan(t) || isnan(h)) return false;
-    value = t;
-    humidity = h;
-    hasHumidity = true;
-    return true;
-  }
-  if (selectedSensor == "MH-Z19B") {
-    int co2 = 0;
-    if (!readMHZ19(co2)) return false;
-    value = co2;
-    return true;
-  }
-  Serial.println("Unknown sensor selection.");
-  return false;
-}
-
-void sendReading(float value, float humidity, bool hasHumidity) {
-  if (WiFi.status() != WL_CONNECTED) return;
+  int raw = analogRead(A0);
   HTTPClient http;
-  secureClient.setInsecure();
-  if (!http.begin(secureClient, SERVER_URL)) return;
+  tls.setInsecure();
+  if (!http.begin(tls, SERVER_URL)) {
+    Serial.println("Reading request could not start");
+    return;
+  }
   http.addHeader("Content-Type", "application/json");
-  String json = "{";
-  json += "\"location\":\"" + locationName + "\",";
-  json += "\"sensor\":\"" + selectedSensor + "\",";
-  json += "\"deviceName\":\"" + deviceName + "\",";
-  json += "\"value\":" + String(value, 2);
-  if (hasHumidity) json += ",\"humidity\":" + String(humidity, 1);
-  json += "}";
-  int code = http.POST(json);
-  Serial.println("Sensor: " + selectedSensor);
-  Serial.println("Value: " + String(value, 2));
-  if (hasHumidity) Serial.println("Humidity: " + String(humidity, 1) + "%");
-  Serial.printf("Server HTTP: %d\n", code);
+  String payload = "{";
+  payload += "\"location\":\"" + locationName + "\",";
+  payload += "\"sensor\":\"MQ-8\",";
+  payload += "\"deviceName\":\"" + deviceName + "\",";
+  payload += "\"value\":" + String(raw);
+  payload += "}";
+  int code = http.POST(payload);
+  Serial.print("Sensor: MQ-8 | Raw ADC: ");
+  Serial.println(raw);
+  Serial.print("Server HTTP: ");
+  Serial.println(code);
   if (code > 0) Serial.println(http.getString());
   http.end();
 }
 
 void setup() {
   Serial.begin(115200);
-  delay(500);
-  dht.begin();
-  mhzSerial.begin(9600);
+  delay(400);
+  Serial.println("\nOxyTrack MQ-8 firmware starting");
+  pinMode(A0, INPUT);
   connectWiFi();
-  checkDeviceConfig();
+  fetchDeviceConfig();
 }
 
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("Wi-Fi lost. Reconnecting with saved sketch credentials...");
-    connectWiFi();
-  }
   unsigned long now = millis();
-  if (now - lastConfigCheck >= CONFIG_INTERVAL) {
-    lastConfigCheck = now;
-    checkDeviceConfig();
+  if (now - lastConfigMs >= CONFIG_MS) {
+    lastConfigMs = now;
+    fetchDeviceConfig();
   }
-  if (deviceEnabled && now - lastReading >= READING_INTERVAL) {
-    lastReading = now;
-    float value = 0, humidity = 0;
-    bool hasHumidity = false;
-    if (readSensor(value, humidity, hasHumidity)) sendReading(value, humidity, hasHumidity);
-    else Serial.println("Sensor read failed. Check selected sensor and wiring.");
+  if (deviceEnabled && now - lastReadMs >= READ_MS) {
+    lastReadMs = now;
+    sendMQ8Reading();
   }
-  delay(20);
+  delay(10);
 }
