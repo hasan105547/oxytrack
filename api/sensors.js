@@ -40,26 +40,23 @@ const responseStatus = (pct) => {
   if (pct < 75) return 'Elevated response';
   return 'High response';
 };
-// Keep the legacy linear PPM-like display exactly as before, and add a
-// separate ADC-normalized response percentage. The PPM* values are not calibrated.
+// MQ modules are experimental analog-response sensors here.
+// Preserve raw ADC values; never relabel ADC as PPM.
 function displayReading(rd) {
   if (!rd) return rd;
   if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
-    return { ...rd, rawADC: raw, value: raw * (1000 / 1023), unit: 'Estimated PPM*',
-      responsePercent: pct, status: responseStatus(pct) };
+    return { ...rd, rawADC: raw, responsePercent: pct, status: responseStatus(pct), unit: 'ADC' };
   }
   return rd;
 }
 function displayRow(row) {
   if (!row) return row;
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
-    const ppmScale = v => v == null ? null : Number(v) * (1000 / 1023);
     const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
     return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
-      min: ppmScale(row.min), max: ppmScale(row.max), avg: ppmScale(row.avg),
-      avgResponsePercent, unit: 'Estimated PPM*',
+      avgResponsePercent, unit: 'ADC',
       status: responseStatus(avgResponsePercent ?? 0) };
   }
   return row;
@@ -130,7 +127,7 @@ async function getRedis() {
   return client;
 }
 
-const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: true, sensor: 'MQ-135', location: 'Lab Room 2', name: 'MQ-135', airBaseline: null, h2Baseline: null } });
+const mem = globalThis.__oxy || (globalThis.__oxy = { rows: null, reads: [], rowReads: {}, device: { enabled: false, sensor: 'MQ-8', location: 'Lab Room 2', name: 'OxyTrack', airBaseline: null, h2Baseline: null } });
 
 async function store() {
   const r = await getRedis();
@@ -162,7 +159,7 @@ async function store() {
   }
   return {
     persistent: true,
-    getDevice: async () => { const v = await r.get(DEVICE); return v ? { airBaseline: null, h2Baseline: null, ...JSON.parse(v) } : { enabled: true, sensor: 'MQ-135', location: 'Lab Room 2', name: 'MQ-135', airBaseline: null, h2Baseline: null }; },
+    getDevice: async () => { const v = await r.get(DEVICE); return v ? { airBaseline: null, h2Baseline: null, ...JSON.parse(v) } : { enabled: false, sensor: 'MQ-8', location: 'Lab Room 2', name: 'OxyTrack', airBaseline: null, h2Baseline: null }; },
     setDevice: async (v) => { await r.set(DEVICE, JSON.stringify(v)); },
     rows: async () => Object.values(await r.hGetAll(ROWS)).map((s) => JSON.parse(s)),
     get: async (id) => { const s = await r.hGet(ROWS, id); return s ? JSON.parse(s) : null; },
