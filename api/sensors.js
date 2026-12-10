@@ -11,10 +11,10 @@ const P = 'oxytrack:';
 const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors', DEVICE = P + 'device_control';
 
 const CATALOG = [
-  { id: 'MQ-135', label: 'MQ-135 (relative sensor response)', unit: 'ADC' },
-  { id: 'MQ-5', label: 'MQ-5 (relative LPG / Natural Gas response)', unit: 'ADC' },
-  { id: 'MQ-7', label: 'MQ-7 (relative CO-sensitive response)', unit: 'ADC' },
-  { id: 'MQ-8', label: 'MQ-8 (relative Hydrogen-sensitive response)', unit: 'ADC' },
+  { id: 'MQ-135', label: 'MQ-135 (estimated display; raw ADC stored)', unit: 'ADC' },
+  { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas response)', unit: 'ADC' },
+  { id: 'MQ-7', label: 'MQ-7 (CO-sensitive response)', unit: 'ADC' },
+  { id: 'MQ-8', label: 'MQ-8 (Hydrogen-sensitive response)', unit: 'ADC' },
   { id: 'MH-Z19B', label: 'MH-Z19B (NDIR CO₂)', unit: 'ppm' },
   { id: 'DHT11', label: 'DHT11 (Temperature & Humidity)', unit: '°C' },
 ];
@@ -40,21 +40,27 @@ const responseStatus = (pct) => {
   if (pct < 75) return 'Elevated response';
   return 'High response';
 };
+// Keep the legacy linear PPM-like display exactly as before, and add a
+// separate ADC-normalized response percentage. The PPM* values are not calibrated.
 function displayReading(rd) {
   if (!rd) return rd;
   if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
-    const pct = responsePercent(rd.value);
-    return { ...rd, rawADC: Number(rd.value), value: pct, unit: 'Response %', status: responseStatus(pct) };
+    const raw = Number(rd.value);
+    const pct = responsePercent(raw);
+    return { ...rd, rawADC: raw, value: raw * (1000 / 1023), unit: 'Estimated PPM*',
+      responsePercent: pct, status: responseStatus(pct) };
   }
   return rd;
 }
 function displayRow(row) {
   if (!row) return row;
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
-    const scale = v => v == null ? null : responsePercent(v);
+    const ppmScale = v => v == null ? null : Number(v) * (1000 / 1023);
+    const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
     return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
-      min: scale(row.min), max: scale(row.max), avg: scale(row.avg), unit: 'Response %',
-      status: responseStatus(scale(row.avg ?? 0)) };
+      min: ppmScale(row.min), max: ppmScale(row.max), avg: ppmScale(row.avg),
+      avgResponsePercent, unit: 'Estimated PPM*',
+      status: responseStatus(avgResponsePercent ?? 0) };
   }
   return row;
 }
