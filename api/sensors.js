@@ -42,12 +42,15 @@ const responseStatus = (pct) => {
 };
 // MQ modules are experimental analog-response sensors here.
 // Preserve raw ADC values; never relabel ADC as PPM.
+// AirWatch-style linear placeholder for display only; NOT validated H2 ppm.
+const adcToEstimatedPpm = (adc) => clamp(Number(adc), 0, 1023) * (1000 / 1023);
 function displayReading(rd) {
   if (!rd) return rd;
   if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
-    return { ...rd, rawADC: raw, responsePercent: pct, status: responseStatus(pct), unit: 'ADC' };
+    const extra = rd.sensor === 'MQ-8' ? { estimatedPpm: adcToEstimatedPpm(raw) } : {};
+    return { ...rd, ...extra, rawADC: raw, responsePercent: pct, status: responseStatus(pct), unit: 'ADC' };
   }
   return rd;
 }
@@ -55,7 +58,9 @@ function displayRow(row) {
   if (!row) return row;
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
     const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
-    return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
+    const extra = row.sensor === 'MQ-8' && row.avg != null
+      ? { avgEstimatedPpm: adcToEstimatedPpm(row.avg) } : {};
+    return { ...row, ...extra, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
       avgResponsePercent, unit: 'ADC',
       status: responseStatus(avgResponsePercent ?? 0) };
   }
