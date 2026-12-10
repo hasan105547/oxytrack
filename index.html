@@ -160,16 +160,17 @@ button.ghost{box-shadow:none}
 
   <div class="card" style="display:none" id="mq8Metrics">
     <h2>🧪 MQ-8 Hydrogen Response Scale</h2>
-    <div class="msg">ADC-normalized relative response (0–100%); এটি Hydrogen concentration বা leak measurement নয়।</div>
+    <div class="msg">Reference-style experimental PPM display. এটি calibrated Hydrogen concentration নয়।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
+      <div><label>Display PPM*</label><b id="mq8Ppm">—</b></div>
       <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
       <div><label>Response Band</label><b id="mq8Status">Waiting for reading</b></div>
     </div>
     <div class="analysis-actions"><button id="setH2Reference" class="ghost">Save experimental ADC reference</button></div>
     <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference is optional and does not calibrate gas concentration.</div>
     <div class="baseline-note">Response bands: Low 0–24.9%, Average 25–49.9%, Elevated 50–74.9%, High 75–100%.</div>
-    <div class="baseline-note">MQ-8-এর raw ADC ও relative response দেখানো হচ্ছে। R0/RL calibration এবং validated gas-specific curve ছাড়া প্রকৃত Hydrogen PPM দেখানো হবে না। এটি leak-safety detector নয়।</div>
+    <div class="baseline-note">PPM* = Raw ADC × (1000 / 1023)। এটি uncalibrated display index; প্রকৃত Hydrogen concentration বা leak-safety measurement নয়। Raw ADC আলাদাভাবে রাখা হচ্ছে।</div>
   </div>
 
   <div class="card" style="display:none" id="sampleAnalysis">
@@ -261,6 +262,7 @@ function renderMq8Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-8');
   if(!rd){
     $('mq8RawAdc').textContent = '—';
+    $('mq8Ppm').textContent = '—';
     $('mq8Response').textContent = '—';
     $('mq8Status').textContent = 'No MQ-8 reading';
     return;
@@ -268,6 +270,7 @@ function renderMq8Metrics(){
   const adc = Number(rd.rawADC ?? rd.value);
   const pct = adcResponsePercent(adc);
   $('mq8RawAdc').textContent = adc.toFixed(2) + ' ADC';
+  $('mq8Ppm').textContent = (adc * (1000 / 1023)).toFixed(2) + ' PPM*';
   $('mq8Response').textContent = pct.toFixed(1) + '%';
   $('mq8Status').textContent = responseBand(pct);
 }
