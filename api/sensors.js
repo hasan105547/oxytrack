@@ -21,22 +21,25 @@ const CATALOG = [
 
 // Status limits: [maxValue, status]. Value ei maan er moddhe hole oi status. Shob peri gele LAST.
 const LIMITS = {
-  'MQ-135': [[50, 'Excellent'], [100, 'Good'], [200, 'Moderate'], [500, 'Unhealthy']],
-  'MQ-5': [[200, 'Safe'], [1000, 'Moderate'], [5000, 'Unhealthy']],
-  'MQ-7': [[9, 'Safe'], [35, 'Moderate'], [100, 'Unhealthy']],
-  'MH-Z19B': [[1000, 'Good'], [1500, 'Moderate'], [2500, 'Unhealthy']],
-  'DHT11': [[15, 'Cold'], [25, 'Comfortable'], [35, 'Warm']],
+  'MH-Z19B': [[1000, 'Good'], [1500, 'Moderate'], [2500, 'Poor']],
+  'DHT11': [[18, 'Cool'], [26, 'Comfortable'], [32, 'Warm']],
 };
-const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
+const LAST = { 'MH-Z19B': 'Unhealthy', 'DHT11': 'Hot' };
 
 // Restore the earlier linear ADC-to-Estimated-PPM display scale.
 // This is a display estimate (0..1000), NOT calibrated gas concentration.
 const MQ_SENSORS = new Set(['MQ-135', 'MQ-5', 'MQ-7', 'MQ-8']);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
-// MQ warm-up time alone does not establish gas calibration.
-// Avoid presenting raw ADC bands as environmental safety classifications.
-const responseStatus = (_pct) => 'Calibration required';
+// These are experimental relative-response bands based on normalized ADC,
+// not calibrated gas concentrations or verified environmental safety levels.
+const responseStatus = (sensor, pct) => {
+  const p = clamp(Number(pct), 0, 100);
+  if (sensor === 'MQ-135') return p <= 20 ? 'Excellent' : p <= 40 ? 'Good' : p <= 60 ? 'Moderate' : p <= 80 ? 'Poor' : 'Unhealthy';
+  if (sensor === 'MQ-5' || sensor === 'MQ-7') return p <= 25 ? 'Good' : p <= 50 ? 'Moderate' : p <= 75 ? 'Poor' : 'Unhealthy';
+  if (sensor === 'MQ-8') return p <= 25 ? 'Low' : p <= 50 ? 'Moderate' : p <= 75 ? 'Elevated' : 'High Hydrogen Response';
+  return 'Unknown';
+};
 const estimatedPpm = (value) => {
   const adc = Number(value);
   if (!Number.isFinite(adc)) return 0;
@@ -48,7 +51,7 @@ function displayReading(rd, range) {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
     return { ...rd, value: estimatedPpm(raw, range && range.min, range && range.max),
-      responsePercent: pct, status: responseStatus(pct), unit: 'Estimated PPM' };
+      responsePercent: pct, status: responseStatus(rd.sensor, pct), unit: 'Estimated PPM' };
   }
   return rd;
 }
@@ -62,7 +65,7 @@ function displayRow(row) {
       max: row.max == null ? null : estimatedPpm(row.max, min, max),
       avg: row.avg == null ? null : estimatedPpm(row.avg, min, max),
       unit: 'Estimated PPM',
-      status: responseStatus(avgResponsePercent ?? 0) };
+      status: responseStatus(row.sensor, avgResponsePercent ?? 0) };
   }
   return row;
 }
@@ -82,7 +85,7 @@ function iqrFilter(readings) {
 }
 
 const statusFor = (sensor, v, airBaseline) => {
-  if (MQ_SENSORS.has(sensor)) return responseStatus(responsePercent(v));
+  if (MQ_SENSORS.has(sensor)) return responseStatus(sensor, responsePercent(v));
   for (const [m, s] of (LIMITS[sensor] || [])) if (v <= m) return s;
   return LAST[sensor] || 'Unknown';
 };
