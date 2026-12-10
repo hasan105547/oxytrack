@@ -34,12 +34,9 @@ const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 
 const MQ_SENSORS = new Set(['MQ-135', 'MQ-5', 'MQ-7', 'MQ-8']);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
-const responseStatus = (pct) => {
-  if (pct < 25) return 'Low response';
-  if (pct < 50) return 'Average response';
-  if (pct < 75) return 'Elevated response';
-  return 'High response';
-};
+// MQ warm-up time alone does not establish gas calibration.
+// Avoid presenting raw ADC bands as environmental safety classifications.
+const responseStatus = (_pct) => 'Calibration required';
 const estimatedPpm = (value) => {
   const adc = Number(value);
   if (!Number.isFinite(adc)) return 0;
