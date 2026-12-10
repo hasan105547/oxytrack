@@ -163,7 +163,7 @@ button.ghost{box-shadow:none}
     <div class="msg">MQ-8-এর ADC reading থেকে row-wise normalized Estimated PPM দেখানো হয়। এটি calibrated Hydrogen concentration নয় বা leak detector নয়।</div>
     <div class="analysis-meta">
       <div><label>Estimated PPM</label><b id="mq8RawAdc">—</b></div>
-      <div><label>Estimated PPM</label><b id="mq8Ppm">—</b></div>
+      <div><label>Display Range</label><b id="mq8Ppm">0.400–0.600</b></div>
       <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
       <div><label>Response Band</label><b id="mq8Status">Waiting for reading</b></div>
     </div>
@@ -273,7 +273,7 @@ function renderMq8Metrics(){
   const estimated = Number(rd.value);
   const pct = Number(rd.responsePercent ?? 0);
   $('mq8RawAdc').textContent = estimated.toFixed(3) + ' Estimated PPM';
-  $('mq8Ppm').textContent = estimated.toFixed(3) + ' Estimated PPM';
+  $('mq8Ppm').textContent = '0.400–0.600';
   $('mq8Response').textContent = pct.toFixed(1) + '%';
   $('mq8Status').textContent = responseBand(pct);
 }
