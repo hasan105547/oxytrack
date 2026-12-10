@@ -160,7 +160,7 @@ button.ghost{box-shadow:none}
 
   <div class="card" style="display:none" id="mq8Metrics">
     <h2>🧪 MQ-8 Hydrogen Response Scale</h2>
-    <div class="msg">Reference-style experimental PPM display. এটি calibrated Hydrogen concentration নয়।</div>
+    <div class="msg">MQ-8-এর reference-style experimental PPM* display। এটি calibrated Hydrogen concentration নয়। একই PPM* হিসাব সব MQ sensor-এর summary ও live reading-এ প্রযোজ্য।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
       <div><label>Display PPM*</label><b id="mq8Ppm">—</b></div>
@@ -170,7 +170,7 @@ button.ghost{box-shadow:none}
     <div class="analysis-actions"><button id="setH2Reference" class="ghost">Save experimental ADC reference</button></div>
     <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference is optional and does not calibrate gas concentration.</div>
     <div class="baseline-note">Response bands: Low 0–24.9%, Average 25–49.9%, Elevated 50–74.9%, High 75–100%.</div>
-    <div class="baseline-note">PPM* = Raw ADC × (1000 / 1023)। এটি uncalibrated display index; প্রকৃত Hydrogen concentration বা leak-safety measurement নয়। Raw ADC আলাদাভাবে রাখা হচ্ছে।</div>
+    <div class="baseline-note">PPM* = ১৬টি ADC sample-এর average × (1000 / 1023)। এটি সব MQ sensor-এর experimental display index; প্রকৃত gas concentration বা safety measurement নয়। Raw ADC সংরক্ষিত থাকে।</div>
   </div>
 
   <div class="card" style="display:none" id="sampleAnalysis">
@@ -209,10 +209,10 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SC = {'Baseline needed':'#64748b','Low response':'#16a34a','Average response':'#0d9488','Elevated response':'#ca8a04','High response':'#dc2626',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
 const SENSORS = [
-  {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'raw ADC and experimental relative response'},
-  {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'raw analog response; legacy PPM* display plus response %'},
-  {id:'MQ-7', label:'MQ-7 (CO-sensitive)', unit:'ADC', preheat:180, measures:'raw analog response; legacy PPM* display plus response %'},
-  {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive)', unit:'ADC', preheat:180, measures:'raw analog response; legacy PPM* display plus response %'},
+  {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'raw ADC and experimental PPM* display'},
+  {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'raw ADC and experimental PPM* display'},
+  {id:'MQ-7', label:'MQ-7 (CO-sensitive)', unit:'ADC', preheat:180, measures:'raw ADC and experimental PPM* display'},
+  {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive)', unit:'ADC', preheat:180, measures:'raw ADC and experimental PPM* display'},
   {id:'MH-Z19B', label:'MH-Z19B (NDIR CO₂)', unit:'ppm', preheat:180, measures:'CO₂ (NDIR)'},
   {id:'DHT11', label:'DHT11 (Temperature & Humidity)', unit:'°C', preheat:2, measures:'temperature & humidity'},
 ];
