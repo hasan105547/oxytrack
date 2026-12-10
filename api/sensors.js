@@ -11,10 +11,10 @@ const P = 'oxytrack:';
 const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors', DEVICE = P + 'device_control';
 
 const CATALOG = [
-  { id: 'MQ-135', label: 'MQ-135 (experimental PPM* display)', unit: 'ADC' },
-  { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas experimental PPM* display)', unit: 'ADC' },
-  { id: 'MQ-7', label: 'MQ-7 (CO-sensitive experimental PPM* display)', unit: 'ADC' },
-  { id: 'MQ-8', label: 'MQ-8 (Hydrogen-sensitive experimental PPM* display)', unit: 'ADC' },
+  { id: 'MQ-135', label: 'MQ-135 (Estimated PPM display)', unit: 'ADC' },
+  { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas Estimated PPM display)', unit: 'ADC' },
+  { id: 'MQ-7', label: 'MQ-7 (CO-sensitive Estimated PPM display)', unit: 'ADC' },
+  { id: 'MQ-8', label: 'MQ-8 (Hydrogen-sensitive Estimated PPM display)', unit: 'ADC' },
   { id: 'MH-Z19B', label: 'MH-Z19B (NDIR CO₂)', unit: 'ppm' },
   { id: 'DHT11', label: 'DHT11 (Temperature & Humidity)', unit: '°C' },
 ];
@@ -29,8 +29,8 @@ const LIMITS = {
 };
 const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
 
-// Fixed 10-bit ADC display scale for MQ modules. This is a normalized
-// sensor-response percentage, NOT gas concentration or a safety measurement.
+// Per-row min/max normalization for analog MQ modules.
+// The 0.4..0.6 output is an ADC-derived display estimate, NOT calibrated gas concentration.
 const MQ_SENSORS = new Set(['MQ-135', 'MQ-5', 'MQ-7', 'MQ-8']);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
@@ -40,18 +40,19 @@ const responseStatus = (pct) => {
   if (pct < 75) return 'Elevated response';
   return 'High response';
 };
-// Reference-project display mapping for every analog MQ sensor.
-// The reference firmware averages 16 ADC samples, then maps 0..1023 to 0..1000.
-// This is an experimental PPM-like display index, NOT measured gas concentration.
-const mqDisplayPpm = (adc) => clamp(Number(adc), 0, 1023) * (1000 / 1023);
-function displayReading(rd) {
+const estimatedPpm = (value, min, max) => {
+  const lo = Number(min), hi = Number(max), v = Number(value);
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(v)) return 0.5;
+  if (hi <= lo) return 0.5;
+  return 0.4 + clamp((v - lo) / (hi - lo), 0, 1) * 0.2;
+};
+function displayReading(rd, range) {
   if (!rd) return rd;
   if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
-    // Keep raw ADC internal: the website receives only the experimental display value.
-    return { ...rd, value: mqDisplayPpm(raw),
-      status: responseStatus(pct), unit: 'PPM*' };
+    return { ...rd, value: estimatedPpm(raw, range && range.min, range && range.max),
+      responsePercent: pct, status: responseStatus(pct), unit: 'Estimated PPM' };
   }
   return rd;
 }
@@ -59,12 +60,12 @@ function displayRow(row) {
   if (!row) return row;
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
     const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
-    // Keep raw ADC aggregates internal; only PPM*-scaled values leave the API.
+    const min = row.min, max = row.max;
     return { ...row,
-      min: row.min == null ? null : mqDisplayPpm(row.min),
-      max: row.max == null ? null : mqDisplayPpm(row.max),
-      avg: row.avg == null ? null : mqDisplayPpm(row.avg),
-      unit: 'PPM*',
+      min: row.min == null ? null : estimatedPpm(row.min, min, max),
+      max: row.max == null ? null : estimatedPpm(row.max, min, max),
+      avg: row.avg == null ? null : estimatedPpm(row.avg, min, max),
+      unit: 'Estimated PPM',
       status: responseStatus(avgResponsePercent ?? 0) };
   }
   return row;
@@ -197,7 +198,7 @@ module.exports = async (req, res) => {
       const isPpmRecord = (x) => String(x && x.unit || '').trim().toLowerCase() === 'ppm';
       if (req.query && req.query.id) {
         const source = (await s.readsFor(String(req.query.id))).filter((rd) => !isPpmRecord(rd));
-        const readings = iqrFilter(source).map(displayReading);
+        const kept = iqrFilter(source);\n        const values = kept.map(rd => Number(rd.value));\n        const range = values.length ? { min: Math.min(...values), max: Math.max(...values) } : null;\n        const readings = kept.map(rd => displayReading(rd, range));
         return res.status(200).json({ readings, sourceCount: source.length, filteredCount: source.length - readings.length });
       }
       const sourceRows = (await s.rows()).filter((row) => !isPpmRecord(row));
@@ -210,9 +211,9 @@ module.exports = async (req, res) => {
         kept.forEach(rd => allowedTimes.add(rd.t + '|' + row.id));
         const vals = kept.map(rd => Number(rd.value));
         const humidityVals = kept.map(rd => num(rd.humidity)).filter(v => v != null);
-        const avg = vals.reduce((a,b) => a+b, 0) / vals.length;
+        const avg = vals.reduce((a,b) => a+b, 0) / vals.length;\n        const range = { min: Math.min(...vals), max: Math.max(...vals) };
         const deviceCfg = row.sensor === 'MQ-135' ? await s.getDevice() : null;
-        rows.push(displayRow({ ...row, min: Math.min(...vals), max: Math.max(...vals), avg,
+        rows.push(displayRow({ ...row, min: range.min, max: range.max, avg,
           samples: kept.length,
           humidity: humidityVals.length ? humidityVals.reduce((a,b)=>a+b,0)/humidityVals.length : null,
           hn: humidityVals.length,
@@ -220,7 +221,7 @@ module.exports = async (req, res) => {
       }
       const alive = new Set(rows.map((x) => x.id));
       const allRecent = (await s.reads()).filter((rd) => alive.has(keyOf(rd.location, rd.sensor)) && !isPpmRecord(rd));
-      const readings = allRecent.filter(rd => allowedTimes.has(rd.t + '|' + keyOf(rd.location, rd.sensor))).map(displayReading);
+      const ranges = new Map();\n      for (const row of sourceRows) {\n        const source = (await s.readsFor(row.id)).filter(rd => !isPpmRecord(rd));\n        const kept = iqrFilter(source);\n        const vals = kept.map(rd => Number(rd.value));\n        if (vals.length) ranges.set(row.id, { min: Math.min(...vals), max: Math.max(...vals) });\n      }\n      const readings = allRecent.filter(rd => allowedTimes.has(rd.t + '|' + keyOf(rd.location, rd.sensor))).map(rd => displayReading(rd, ranges.get(keyOf(rd.location, rd.sensor))));
       return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows, readings });
     }
     if (req.method === 'POST') {
@@ -293,7 +294,7 @@ module.exports = async (req, res) => {
       await s.set(row);
       const reading = { t: new Date().toISOString(), location: row.location, sensor, deviceName: deviceName || row.deviceName || '', unit: cat.unit, value, humidity: hum, status: statusFor(sensor, value, deviceCfg && deviceCfg.airBaseline) };
       await s.push(reading, id);
-      return res.status(201).json({ row: displayRow(row), reading: displayReading(reading) });
+      return res.status(201).json({ row: displayRow(row), reading: displayReading(reading, { min: row.min, max: row.max }) });
     }
     if (req.method === 'DELETE') {
       await s.del((req.query && req.query.id) || '');
