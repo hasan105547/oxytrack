@@ -11,10 +11,10 @@ const P = 'oxytrack:';
 const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors', DEVICE = P + 'device_control';
 
 const CATALOG = [
-  { id: 'MQ-135', label: 'MQ-135 (estimated display; raw ADC stored)', unit: 'ADC' },
-  { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas response)', unit: 'ADC' },
-  { id: 'MQ-7', label: 'MQ-7 (CO-sensitive response)', unit: 'ADC' },
-  { id: 'MQ-8', label: 'MQ-8 (Hydrogen-sensitive response)', unit: 'ADC' },
+  { id: 'MQ-135', label: 'MQ-135 (experimental PPM* display)', unit: 'ADC' },
+  { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas experimental PPM* display)', unit: 'ADC' },
+  { id: 'MQ-7', label: 'MQ-7 (CO-sensitive experimental PPM* display)', unit: 'ADC' },
+  { id: 'MQ-8', label: 'MQ-8 (Hydrogen-sensitive experimental PPM* display)', unit: 'ADC' },
   { id: 'MH-Z19B', label: 'MH-Z19B (NDIR CO₂)', unit: 'ppm' },
   { id: 'DHT11', label: 'DHT11 (Temperature & Humidity)', unit: '°C' },
 ];
@@ -49,8 +49,9 @@ function displayReading(rd) {
   if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
-    return { ...rd, rawADC: raw, value: mqDisplayPpm(raw),
-      responsePercent: pct, status: responseStatus(pct), unit: 'PPM*' };
+    // Keep raw ADC internal: the website receives only the experimental display value.
+    return { ...rd, value: mqDisplayPpm(raw),
+      status: responseStatus(pct), unit: 'PPM*' };
   }
   return rd;
 }
@@ -58,11 +59,12 @@ function displayRow(row) {
   if (!row) return row;
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
     const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
-    return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
+    // Keep raw ADC aggregates internal; only PPM*-scaled values leave the API.
+    return { ...row,
       min: row.min == null ? null : mqDisplayPpm(row.min),
       max: row.max == null ? null : mqDisplayPpm(row.max),
       avg: row.avg == null ? null : mqDisplayPpm(row.avg),
-      avgResponsePercent, unit: 'PPM*',
+      unit: 'PPM*',
       status: responseStatus(avgResponsePercent ?? 0) };
   }
   return row;
