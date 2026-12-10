@@ -207,7 +207,7 @@ button.ghost{box-shadow:none}
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SC = {'Baseline needed':'#64748b','Calibration required':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
+const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Low:'#16a34a',Comfortable:'#16a34a',Cool:'#2563eb',Moderate:'#ca8a04',Elevated:'#ea580c',Poor:'#ea580c',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','High Hydrogen Response':'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
 const SENSORS = [
   {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
@@ -243,7 +243,7 @@ function showResult(rd, text){
   const isMq = rd && ['MQ-135','MQ-5','MQ-7','MQ-8'].includes(rd.sensor);
   const displayValue = rd ? (isMq && rd.unit !== 'Estimated PPM' ? 0.4 + Math.max(0, Math.min(1023, Number(rd.value))) / 1023 * 0.2 : Number(rd.value)) : null;
   const displayUnit = isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '');
-  const status = isMq && rd.unit !== 'Estimated PPM' ? responseBand(adcResponsePercent(rd.value)) : (rd ? rd.status : '');
+  const status = isMq && rd.unit !== 'Estimated PPM' ? responseBand(adcResponsePercent(rd.value), rd.sensor) : (rd ? rd.status : '');
   $('rVal').textContent = rd ? displayValue.toFixed(2) + ' ' + displayUnit : '--';
   const label = isMq ? 'Normalized sensor response · ' : '';
   $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai');
@@ -255,8 +255,12 @@ let h2Baseline = null;
 function adcResponsePercent(adc){
   return Math.max(0, Math.min(1023, Number(adc))) * 100 / 1023;
 }
-function responseBand(_pct){
-  return 'Calibration required';
+function responseBand(pct, sensor){
+  const p = Math.max(0, Math.min(100, Number(pct)));
+  if(sensor === 'MQ-135') return p <= 20 ? 'Excellent' : p <= 40 ? 'Good' : p <= 60 ? 'Moderate' : p <= 80 ? 'Poor' : 'Unhealthy';
+  if(sensor === 'MQ-5' || sensor === 'MQ-7') return p <= 25 ? 'Good' : p <= 50 ? 'Moderate' : p <= 75 ? 'Poor' : 'Unhealthy';
+  if(sensor === 'MQ-8') return p <= 25 ? 'Low' : p <= 50 ? 'Moderate' : p <= 75 ? 'Elevated' : 'High Hydrogen Response';
+  return 'Unknown';
 }
 function renderMq8Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-8');
@@ -272,7 +276,7 @@ function renderMq8Metrics(){
   $('mq8RawAdc').textContent = estimated.toFixed(3) + ' Estimated PPM';
   $('mq8Ppm').textContent = '0.400–0.600';
   $('mq8Response').textContent = pct.toFixed(1) + '%';
-  $('mq8Status').textContent = responseBand(pct);
+  $('mq8Status').textContent = responseBand(pct, 'MQ-8');
 }
 function renderMq135Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-135');
@@ -288,7 +292,7 @@ function renderMq135Metrics(){
   $('mqRawAdc').textContent = estimated.toFixed(3) + ' Estimated PPM';
   $('mqGasResponse').textContent = pct.toFixed(1) + '%';
   $('mqAirScore').textContent = Math.round(pct) + ' / 100';
-  $('mqAirStatus').textContent = responseBand(pct);
+  $('mqAirStatus').textContent = responseBand(pct, 'MQ-135');
 }
 function renderStability(){
   const configuredLoc = ($('deviceLoc').value || '').trim().toLowerCase();
@@ -539,10 +543,11 @@ function renderAnalysis(){
 function mq135Status(avg, baseline){
   if(!(Number(baseline) > 0)) return 'Baseline needed';
   const ratio = avg / Number(baseline);
-  if(ratio <= 1.15) return 'Healthy';
-  if(ratio <= 1.35) return 'Moderate';
-  if(ratio <= 1.75) return 'Unhealthy';
-  return 'Very Unhealthy';
+  if(ratio <= 1.15) return 'Excellent';
+  if(ratio <= 1.35) return 'Good';
+  if(ratio <= 1.75) return 'Moderate';
+  if(ratio <= 2.25) return 'Poor';
+  return 'Unhealthy';
 }
 function acceptAnalysisReadings(list){
   if(!analysis || !analysis.active) return;
