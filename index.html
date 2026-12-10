@@ -122,27 +122,26 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
   </div>
 
   <div class="card" style="margin-top:16px" id="mq135Metrics">
-    <h2>🌫️ MQ-135 Estimated PPM*</h2>
-    <div class="msg">ADC থেকে linear scaling করা uncalibrated estimate; প্রকৃত gas concentration নয়।</div>
+    <h2>🌫️ MQ-135 Response Scale</h2>
+    <div class="msg">ADC-normalized relative response (0–100%); এটি gas concentration বা official AQI নয়।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mqRawAdc">—</b></div>
-      <div><label>Estimated Gas Response</label><b id="mqGasResponse">—</b></div>
-      <div><label>Air Quality Score (0–100)</label><b id="mqAirScore">—</b></div>
-      <div><label>Estimated Status</label><b id="mqAirStatus">Baseline needed</b></div>
+      <div><label>Response Percentage</label><b id="mqGasResponse">—</b></div>
+      <div><label>Scale Value (0–100)</label><b id="mqAirScore">—</b></div>
+      <div><label>Response Band</label><b id="mqAirStatus">Waiting for reading</b></div>
     </div>
-    <div class="baseline-note">Score ও status কেবল baseline-এর তুলনায় পরীক্ষামূলক sensor-response indicator। এগুলো দিয়ে বাতাস নিরাপদ কি না বা প্রকৃত AQI নির্ধারণ করা যায় না।</div>
+    <div class="baseline-note">এই percentage শুধু ADC-এর normalized display scale; প্রকৃত gas percentage, AQI বা safety status নয়।</div>
   </div>
 
   <div class="card" style="margin-top:16px" id="mq8Metrics">
-    <h2>🧪 MQ-8 Estimated Hydrogen PPM*</h2>
-    <div class="msg">MQ-8-এর experimental estimated value। এটি calibrated Hydrogen concentration নয়; ADC পরিবর্তন একা Hydrogen উপস্থিতি বা concentration প্রমাণ করে না।</div>
+    <h2>🧪 MQ-8 Hydrogen Response Scale</h2>
+    <div class="msg">ADC-normalized relative response (0–100%); এটি Hydrogen concentration বা leak measurement নয়।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
-      <div><label>ADC Change vs Reference</label><b id="mq8Response">—</b></div>
-      <div><label>Reference Comparison</label><b id="mq8Status">Reference needed</b></div>
+      <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
+      <div><label>Response Band</label><b id="mq8Status">Waiting for reading</b></div>
     </div>
-    <div class="analysis-actions"><button id="setH2Reference" class="ghost">Set current ADC as reference</button></div>
-    <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference not set yet.</div>
+    <div class="baseline-note">Response bands: Low 0–24.9%, Average 25–49.9%, Elevated 50–74.9%, High 75–100%.</div>
     <div class="baseline-note">*Estimated PPM হলো ADC × (1000/1023) linear display scaling; প্রকৃত PPM নয়। এই comparison experimental ADC reference মাত্র; ADC বাড়া বা কমা দিয়ে Hydrogen concentration নির্ধারণ করা যায় না। MQ-8 cross-sensitive। নির্ভরযোগ্য concentration measurement-এর জন্য gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
   </div>
 
@@ -180,12 +179,12 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
+const SC = {'Baseline needed':'#64748b','Low response':'#16a34a','Average response':'#0d9488','Elevated response':'#ca8a04','High response':'#dc2626',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
 const SENSORS = [
-  {id:'MQ-135', label:'MQ-135 (estimated display scale; raw ADC stored)', unit:'ADC', preheat:180, measures:'raw analog signal; not calibrated ppm'},
-  {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ppm', preheat:180, measures:'LPG / natural gas'},
-  {id:'MQ-7', label:'MQ-7 (Carbon Monoxide)', unit:'ppm', preheat:180, measures:'carbon monoxide'},
-  {id:'MQ-8', label:'MQ-8 (estimated display scale; raw ADC stored)', unit:'ADC', preheat:180, measures:'hydrogen-sensitive analog response; not calibrated ppm'},
+  {id:'MQ-135', label:'MQ-135 (Response %)', unit:'ADC', preheat:180, measures:'relative ADC-based sensor response'},
+  {id:'MQ-5', label:'MQ-5 (Response %)', unit:'ADC', preheat:180, measures:'relative LPG / natural-gas-sensitive response'},
+  {id:'MQ-7', label:'MQ-7 (Response %)', unit:'ADC', preheat:180, measures:'relative CO-sensitive response'},
+  {id:'MQ-8', label:'MQ-8 (Hydrogen Response %)', unit:'ADC', preheat:180, measures:'relative hydrogen-sensitive response'},
   {id:'MH-Z19B', label:'MH-Z19B (NDIR CO₂)', unit:'ppm', preheat:180, measures:'CO₂ (NDIR)'},
   {id:'DHT11', label:'DHT11 (Temperature & Humidity)', unit:'°C', preheat:2, measures:'temperature & humidity'},
 ];
@@ -213,14 +212,24 @@ $('sensor').onchange = onSensor; onSensor();
 
 /* ---------- result box ---------- */
 function showResult(rd, text){
+  const isMq = rd && ['MQ-135','MQ-5','MQ-7','MQ-8'].includes(rd.sensor);
   $('rVal').textContent = rd ? Number(rd.value).toFixed(2) + ' ' + (rd.unit || '') : '--';
-  const label = rd && ['MQ-135','MQ-8'].includes(rd.sensor) ? 'Estimated PPM* · ' : '';
+  const label = isMq ? 'Relative sensor response · ' : '';
   $('rCat').textContent = text || (rd ? label + (rd.status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai');
   $('result').style.background = rd && rd.status ? (SC[rd.status] || '#64748b') : '#64748b';
 }
 
 let mq135Baseline = null;
 let h2Baseline = null;
+function adcResponsePercent(adc){
+  return Math.max(0, Math.min(1023, Number(adc))) * 100 / 1023;
+}
+function responseBand(pct){
+  if(pct < 25) return 'Low response';
+  if(pct < 50) return 'Average response';
+  if(pct < 75) return 'Elevated response';
+  return 'High response';
+}
 function renderMq8Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-8');
   if(!rd){
@@ -230,15 +239,10 @@ function renderMq8Metrics(){
     return;
   }
   const adc = Number(rd.rawADC ?? rd.value);
+  const pct = adcResponsePercent(adc);
   $('mq8RawAdc').textContent = adc.toFixed(2) + ' ADC';
-  if(!(h2Baseline > 0)){
-    $('mq8Response').textContent = 'Reference needed';
-    $('mq8Status').textContent = 'Reference needed';
-    return;
-  }
-  const change = ((adc - h2Baseline) / h2Baseline) * 100;
-  $('mq8Response').textContent = (change > 0 ? '+' : '') + change.toFixed(1) + '% ADC change';
-  $('mq8Status').textContent = Math.abs(change) >= 10 ? 'ADC changed from reference' : 'ADC near reference';
+  $('mq8Response').textContent = pct.toFixed(1) + '%';
+  $('mq8Status').textContent = responseBand(pct);
 }
 function renderMq135Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-135');
@@ -250,19 +254,11 @@ function renderMq135Metrics(){
     return;
   }
   const adc = Number(rd.rawADC ?? rd.value);
+  const pct = adcResponsePercent(adc);
   $('mqRawAdc').textContent = adc.toFixed(2) + ' ADC';
-  if(!(mq135Baseline > 0)){
-    $('mqGasResponse').textContent = 'Baseline needed';
-    $('mqAirScore').textContent = '—';
-    $('mqAirStatus').textContent = 'Baseline needed';
-    return;
-  }
-  const ratio = adc / mq135Baseline;
-  const score = Math.max(0, Math.min(100, Math.round(100 / Math.max(ratio, 0.0001))));
-  const status = mq135Status(adc, mq135Baseline);
-  $('mqGasResponse').textContent = ratio.toFixed(2) + '× reference';
-  $('mqAirScore').textContent = score + ' / 100';
-  $('mqAirStatus').textContent = status;
+  $('mqGasResponse').textContent = pct.toFixed(1) + '%';
+  $('mqAirScore').textContent = Math.round(pct) + ' / 100';
+  $('mqAirStatus').textContent = responseBand(pct);
 }
 function renderStability(){
   const configuredLoc = ($('deviceLoc').value || '').trim().toLowerCase();
