@@ -123,7 +123,7 @@ void sendMQReading() {
   http.addHeader("Content-Type", "application/json");
   String payload = "{";
   payload += "\"location\":\"" + locationName + "\",";
-  payload += "\\\"sensor\\\":\\\"" + sensorName + "\\\"",";
+  payload += "\"sensor\":\"" + sensorName + "\",";
   payload += "\"deviceName\":\"" + deviceName + "\",";
   payload += "\"value\":" + String(raw);
   payload += "}";
