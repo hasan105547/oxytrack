@@ -1,18 +1,21 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <WiFiManager.h>
 #include <SoftwareSerial.h>
 #include <DHT.h>
 
-// Install "DHT sensor library" by Adafruit in Arduino IDE.
+// Libraries needed in Arduino IDE:
+// 1) WiFiManager by tzapu
+// 2) DHT sensor library by Adafruit (+ Adafruit Unified Sensor)
 #define DHTPIN D5
 #define DHTTYPE DHT11
-#define MHZ_RX D6   // ESP8266 receives from MH-Z19B TX
-#define MHZ_TX D7   // ESP8266 sends to MH-Z19B RX
+#define MHZ_RX D6
+#define MHZ_TX D7
 
-const char* WIFI_SSID = "YOUR_WIFI_NAME";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 const char* SERVER_URL = "https://oxytrack-peach.vercel.app/api/sensors";
+const char* SETUP_AP_NAME = "OxyTrack-Setup";
+const char* SETUP_AP_PASSWORD = "oxytrack123"; // Connect to this AP to enter/change Wi-Fi.
 
 WiFiClientSecure secureClient;
 DHT dht(DHTPIN, DHTTYPE);
@@ -30,13 +33,17 @@ const unsigned long READING_INTERVAL = 5000;
 
 void connectWiFi() {
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.print("Connecting to Wi-Fi");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+  WiFiManager wifiManager;
+  wifiManager.setConfigPortalTimeout(0); // Keep setup portal open until Wi-Fi is configured.
+  Serial.println("\nIf Wi-Fi is not saved/available, connect phone to OxyTrack-Setup");
+  Serial.println("Setup AP password: oxytrack123");
+  if (!wifiManager.autoConnect(SETUP_AP_NAME, SETUP_AP_PASSWORD)) {
+    Serial.println("Wi-Fi setup failed; restarting...");
+    delay(1000);
+    ESP.restart();
   }
-  Serial.println("\nWi-Fi connected");
+  Serial.println("\nWi-Fi connected!");
+  Serial.print("IP: ");
   Serial.println(WiFi.localIP());
 }
 
@@ -56,12 +63,10 @@ String lineAt(const String& text, int wanted) {
 
 void checkDeviceConfig() {
   if (WiFi.status() != WL_CONNECTED) return;
-
   HTTPClient http;
-  secureClient.setInsecure(); // Demo TLS mode; use certificate validation for production.
+  secureClient.setInsecure(); // Demo TLS; production should validate server certificate.
   String url = String(SERVER_URL) + "?action=device-config&format=text";
   if (!http.begin(secureClient, url)) return;
-
   int code = http.GET();
   if (code == HTTP_CODE_OK) {
     String body = http.getString();
@@ -72,7 +77,6 @@ void checkDeviceConfig() {
     if (nextLocation.length()) locationName = nextLocation;
     String nextName = lineAt(body, 3);
     if (nextName.length()) deviceName = nextName;
-
     Serial.println("\n--- OxyTrack device config ---");
     Serial.println("State: " + String(deviceEnabled ? "STARTED" : "STOPPED"));
     Serial.println("Sensor: " + selectedSensor);
@@ -85,11 +89,9 @@ void checkDeviceConfig() {
 
 bool readMHZ19(int &ppm) {
   while (mhzSerial.available()) mhzSerial.read();
-
   byte cmd[9] = {0xFF, 0x01, 0x86, 0, 0, 0, 0, 0, 0x79};
   mhzSerial.write(cmd, 9);
   mhzSerial.flush();
-
   byte response[9];
   unsigned long started = millis();
   int count = 0;
@@ -98,12 +100,10 @@ bool readMHZ19(int &ppm) {
     yield();
   }
   if (count != 9 || response[0] != 0xFF || response[1] != 0x86) return false;
-
   byte sum = 0;
   for (int i = 1; i < 8; i++) sum += response[i];
   byte checksum = 0xFF - sum + 1;
   if (checksum != response[8]) return false;
-
   ppm = ((int)response[2] << 8) | response[3];
   return true;
 }
@@ -111,15 +111,11 @@ bool readMHZ19(int &ppm) {
 bool readSensor(float &value, float &humidity, bool &hasHumidity) {
   humidity = 0;
   hasHumidity = false;
-
-  if (selectedSensor == "MQ-135" ||
-      selectedSensor == "MQ-5" ||
-      selectedSensor == "MQ-7" ||
-      selectedSensor == "MQ-8") {
-    value = analogRead(A0); // Raw ADC only; not calibrated PPM.
+  if (selectedSensor == "MQ-135" || selectedSensor == "MQ-5" ||
+      selectedSensor == "MQ-7" || selectedSensor == "MQ-8") {
+    value = analogRead(A0); // Raw ADC only; NOT calibrated gas concentration.
     return true;
   }
-
   if (selectedSensor == "DHT11") {
     float t = dht.readTemperature();
     float h = dht.readHumidity();
@@ -129,26 +125,22 @@ bool readSensor(float &value, float &humidity, bool &hasHumidity) {
     hasHumidity = true;
     return true;
   }
-
   if (selectedSensor == "MH-Z19B") {
     int co2 = 0;
     if (!readMHZ19(co2)) return false;
     value = co2;
     return true;
   }
-
   Serial.println("Unknown sensor selection.");
   return false;
 }
 
 void sendReading(float value, float humidity, bool hasHumidity) {
   if (WiFi.status() != WL_CONNECTED) return;
-
   HTTPClient http;
   secureClient.setInsecure();
   if (!http.begin(secureClient, SERVER_URL)) return;
   http.addHeader("Content-Type", "application/json");
-
   String json = "{";
   json += "\"location\":\"" + locationName + "\",";
   json += "\"sensor\":\"" + selectedSensor + "\",";
@@ -156,7 +148,6 @@ void sendReading(float value, float humidity, bool hasHumidity) {
   json += "\"value\":" + String(value, 2);
   if (hasHumidity) json += ",\"humidity\":" + String(humidity, 1);
   json += "}";
-
   int code = http.POST(json);
   Serial.println("Sensor: " + selectedSensor);
   Serial.println("Value: " + String(value, 2));
@@ -176,23 +167,21 @@ void setup() {
 }
 
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) connectWiFi();
-
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("Wi-Fi lost. Reconnecting / opening OxyTrack setup portal...");
+    connectWiFi();
+  }
   unsigned long now = millis();
   if (now - lastConfigCheck >= CONFIG_INTERVAL) {
     lastConfigCheck = now;
     checkDeviceConfig();
   }
-
   if (deviceEnabled && now - lastReading >= READING_INTERVAL) {
     lastReading = now;
     float value = 0, humidity = 0;
     bool hasHumidity = false;
-    if (readSensor(value, humidity, hasHumidity)) {
-      sendReading(value, humidity, hasHumidity);
-    } else {
-      Serial.println("Sensor read failed. Check selected sensor and wiring.");
-    }
+    if (readSensor(value, humidity, hasHumidity)) sendReading(value, humidity, hasHumidity);
+    else Serial.println("Sensor read failed. Check selected sensor and wiring.");
   }
   delay(20);
 }
