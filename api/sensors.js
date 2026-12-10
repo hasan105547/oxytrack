@@ -255,7 +255,7 @@ module.exports = async (req, res) => {
         return res.status(200).json({ ok: true, deleted: ids.length });
       }
       // Enforce the ESP8266 stop switch on the server too, so an old firmware cannot keep uploading.
-      if (String(b.sensor || '').trim() === 'MQ-135') {
+      if (CATALOG.some(c => c.id === String(b.sensor || '').trim())) {
         const deviceCfg = await s.getDevice();
         if (deviceCfg.enabled === false) {
           return res.status(423).json({ error: 'ESP8266 device is stopped. Press Start device on the website.' });
