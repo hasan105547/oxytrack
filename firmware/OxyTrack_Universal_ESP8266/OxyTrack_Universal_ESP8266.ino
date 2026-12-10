@@ -1,21 +1,19 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecure.h>
-#include <WiFiManager.h>
 #include <SoftwareSerial.h>
 #include <DHT.h>
 
 // Libraries needed in Arduino IDE:
-// 1) WiFiManager by tzapu
-// 2) DHT sensor library by Adafruit (+ Adafruit Unified Sensor)
+// Required library: DHT sensor library by Adafruit (+ Adafruit Unified Sensor)
 #define DHTPIN D5
 #define DHTTYPE DHT11
 #define MHZ_RX D6
 #define MHZ_TX D7
 
 const char* SERVER_URL = "https://oxytrack-peach.vercel.app/api/sensors";
-const char* SETUP_AP_NAME = "OxyTrack-Setup";
-const char* SETUP_AP_PASSWORD = "oxytrack123"; // Connect to this AP to enter/change Wi-Fi.
+const char* WIFI_SSID = "YOUR_WIFI_NAME";
+const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
 WiFiClientSecure secureClient;
 DHT dht(DHTPIN, DHTTYPE);
@@ -33,15 +31,17 @@ const unsigned long READING_INTERVAL = 5000;
 
 void connectWiFi() {
   WiFi.mode(WIFI_STA);
-  WiFiManager wifiManager;
-  wifiManager.setConfigPortalTimeout(0); // Keep setup portal open until Wi-Fi is configured.
-  Serial.println("\nIf Wi-Fi is not saved/available, connect phone to OxyTrack-Setup");
-  Serial.println("Setup AP password: oxytrack123");
-  if (!wifiManager.autoConnect(SETUP_AP_NAME, SETUP_AP_PASSWORD)) {
-    Serial.println("Wi-Fi setup failed; restarting...");
-    delay(1000);
-    ESP.restart();
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print("\nConnecting to Wi-Fi: ");
+  Serial.println(WIFI_SSID);
+
+  // Retry using the credentials stored in this sketch.
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+    yield();
   }
+
   Serial.println("\nWi-Fi connected!");
   Serial.print("IP: ");
   Serial.println(WiFi.localIP());
@@ -168,7 +168,7 @@ void setup() {
 
 void loop() {
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("Wi-Fi lost. Reconnecting / opening OxyTrack setup portal...");
+    Serial.println("Wi-Fi lost. Reconnecting with saved sketch credentials...");
     connectWiFi();
   }
   unsigned long now = millis();
