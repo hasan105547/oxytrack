@@ -139,8 +139,8 @@ button.ghost{box-shadow:none}
     <div class="msg">সর্বশেষ ২০টি MQ-135 reading থেকে ওঠানামা দেখায়। এটি শুধু sensor stability check—এটি AQI বা বাতাস নিরাপদ কি না তা নির্ধারণ করে না।</div>
     <div class="analysis-meta">
       <div><label>Readings checked</label><b id="stabilityCount">0</b></div>
-      <div><label>Average ADC</label><b id="stabilityAverage">—</b></div>
-      <div><label>Min / Max ADC</label><b id="stabilityRange">—</b></div>
+      <div><label>Average response</label><b id="stabilityAverage">—</b></div>
+      <div><label>Minimum / Maximum response</label><b id="stabilityRange">—</b></div>
       <div><label>Variation</label><b id="stabilityVariation">—</b></div>
     </div>
     <div class="analysis-result" id="stabilityResult" aria-live="polite">MQ-135 reading-এর অপেক্ষায়…</div>
@@ -150,7 +150,7 @@ button.ghost{box-shadow:none}
     <h2>🌫️ MQ-135 Response Scale</h2>
     <div class="msg">ADC-normalized relative response (0–100%); এটি gas concentration বা official AQI নয়।</div>
     <div class="analysis-meta">
-      <div><label>Raw ADC Reading</label><b id="mqRawAdc">—</b></div>
+      <div><label>Experimental PPM*</label><b id="mqRawAdc">—</b></div>
       <div><label>Response Percentage</label><b id="mqGasResponse">—</b></div>
       <div><label>Scale Value (0–100)</label><b id="mqAirScore">—</b></div>
       <div><label>Response Band</label><b id="mqAirStatus">Waiting for reading</b></div>
@@ -162,7 +162,7 @@ button.ghost{box-shadow:none}
     <h2>🧪 MQ-8 Hydrogen Response Scale</h2>
     <div class="msg">MQ-8-এর reference-style experimental PPM* display। এটি calibrated Hydrogen concentration নয়। একই PPM* হিসাব সব MQ sensor-এর summary ও live reading-এ প্রযোজ্য।</div>
     <div class="analysis-meta">
-      <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
+      <div><label>Experimental PPM*</label><b id="mq8RawAdc">—</b></div>
       <div><label>Display PPM*</label><b id="mq8Ppm">—</b></div>
       <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
       <div><label>Response Band</label><b id="mq8Status">Waiting for reading</b></div>
@@ -182,8 +182,8 @@ button.ghost{box-shadow:none}
     </div>
     <div class="analysis-meta">
       <div><label>Collected samples</label><b id="analysisCount">0</b></div>
-      <div><label>Average ADC</label><b id="analysisAverage">—</b></div>
-      <div><label>Min / Max ADC</label><b id="analysisRange">—</b></div>
+      <div><label>Average experimental PPM*</label><b id="analysisAverage">—</b></div>
+      <div><label>Min / Max experimental PPM*</label><b id="analysisRange">—</b></div>
     </div>
     <div class="analysis-result" id="analysisFinal" aria-live="polite">Collection এখনো শুরু হয়নি।</div>
     <div class="baseline-note">এটি MQ-135-এর relative sensor response; official AQI, নির্দিষ্ট pollutant ppm বা medical-grade measurement নয়। Baseline ও threshold পরীক্ষামূলক।</div>
@@ -197,7 +197,7 @@ button.ghost{box-shadow:none}
       <button id="delSel" class="stop" style="display:none">🗑 Delete selected (<span id="selN">0</span>)</button>
     </div>
     <div class="wrap"><table>
-      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Average Response %</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
       <tbody id="sRows"><tr><td colspan="12" class="msg">Loading…</td></tr></tbody>
     </table></div>
     <div class="msg" id="sCount"></div>
@@ -209,7 +209,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SC = {'Baseline needed':'#64748b','Low response':'#16a34a','Average response':'#0d9488','Elevated response':'#ca8a04','High response':'#dc2626',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
 const SENSORS = [
-  {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'raw ADC and experimental PPM* display'},
+  {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'experimental PPM* display'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'raw ADC and experimental PPM* display'},
   {id:'MQ-7', label:'MQ-7 (CO-sensitive)', unit:'ADC', preheat:180, measures:'raw ADC and experimental PPM* display'},
   {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive)', unit:'ADC', preheat:180, measures:'raw ADC and experimental PPM* display'},
@@ -269,7 +269,7 @@ function renderMq8Metrics(){
   }
   const adc = Number(rd.rawADC ?? rd.value);
   const pct = adcResponsePercent(adc);
-  $('mq8RawAdc').textContent = adc.toFixed(2) + ' ADC';
+  $('mq8RawAdc').textContent = (adc * (1000 / 1023)).toFixed(2) + ' PPM*';
   $('mq8Ppm').textContent = (adc * (1000 / 1023)).toFixed(2) + ' PPM*';
   $('mq8Response').textContent = pct.toFixed(1) + '%';
   $('mq8Status').textContent = responseBand(pct);
@@ -285,7 +285,7 @@ function renderMq135Metrics(){
   }
   const adc = Number(rd.rawADC ?? rd.value);
   const pct = adcResponsePercent(adc);
-  $('mqRawAdc').textContent = adc.toFixed(2) + ' ADC';
+  $('mqRawAdc').textContent = (adc * (1000 / 1023)).toFixed(2) + ' PPM*';
   $('mqGasResponse').textContent = pct.toFixed(1) + '%';
   $('mqAirScore').textContent = Math.round(pct) + ' / 100';
   $('mqAirStatus').textContent = responseBand(pct);
@@ -382,7 +382,6 @@ function renderRows(){
   $('sRows').innerHTML = list.length ? list.map((r) =>
     '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td><input type="checkbox" data-sel="' + esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td>' + esc(r.location) + '</td><td><b>' + esc(r.deviceName ? r.deviceName + ' (' + r.sensor + ')' : r.sensor) + '</b></td>'
     + '<td class="num">' + f2(r.min, r.unit) + '</td><td class="num">' + f2(r.max, r.unit) + '</td><td class="num">' + f2(r.avg, r.unit) + '</td>'
-    + '<td class="num">' + (r.avgResponsePercent == null ? '—' : Number(r.avgResponsePercent).toFixed(1) + '%') + '</td>'
     + '<td class="num">' + (r.humidity == null ? '—' : Number(r.humidity).toFixed(1) + '%') + '</td><td class="num">' + r.samples + '</td>'
     + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span></td>'
     + '<td style="white-space:nowrap"><button class="ghost" data-view="' + esc(r.id) + '" style="padding:3px 9px" title="Diagram dekho">📈</button> '
@@ -595,7 +594,7 @@ $('analysisFinish').onclick = () => {
   const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
   const status = mq135Status(avg, analysisBaseline);
   const color = SC[status] || '#64748b';
-  $('analysisFinal').innerHTML = '<strong style="color:' + color + '">' + esc(status) + '</strong><div class="msg">Final result from ' + vals.length + ' sample(s) · Average: ' + avg.toFixed(1) + ' ADC · Baseline: ' + (analysisBaseline ? analysisBaseline.toFixed(1) + ' ADC' : 'not set') + '</div>';
+  $('analysisFinal').innerHTML = '<strong style="color:' + color + '">' + esc(status) + '</strong><div class="msg">Final result from ' + vals.length + ' sample(s) · Average experimental PPM*: ' + (avg * (1000 / 1023)).toFixed(1) + ' · relative baseline: ' + (analysisBaseline ? (analysisBaseline * (1000 / 1023)).toFixed(1) + ' PPM*' : 'not set') + '</div>';
 };
 setInterval(pollAnalysis, 2000);
 
