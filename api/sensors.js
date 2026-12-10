@@ -29,8 +29,8 @@ const LIMITS = {
 };
 const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
 
-// Per-row min/max normalization for analog MQ modules.
-// The 0.4..0.6 output is an ADC-derived display estimate, NOT calibrated gas concentration.
+// Restore the earlier linear ADC-to-Estimated-PPM display scale.
+// This is a display estimate (0..1000), NOT calibrated gas concentration.
 const MQ_SENSORS = new Set(['MQ-135', 'MQ-5', 'MQ-7', 'MQ-8']);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
@@ -40,11 +40,10 @@ const responseStatus = (pct) => {
   if (pct < 75) return 'Elevated response';
   return 'High response';
 };
-const estimatedPpm = (value, min, max) => {
-  const lo = Number(min), hi = Number(max), v = Number(value);
-  if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(v)) return 0.5;
-  if (hi <= lo) return 0.5;
-  return 0.4 + clamp((v - lo) / (hi - lo), 0, 1) * 0.2;
+const estimatedPpm = (value) => {
+  const adc = Number(value);
+  if (!Number.isFinite(adc)) return 0;
+  return clamp(adc, 0, 1023) * (1000 / 1023);
 };
 function displayReading(rd, range) {
   if (!rd) return rd;
