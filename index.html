@@ -57,59 +57,53 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 <body>
 <main>
   <h1>🌿 OxyTrack</h1>
-  <div class="sub">Sensor select koro, Start sensing chapo – value nijei database e save hobe ar diagram ankbe.</div>
+  <div class="sub">Location select koro, connected sensor choose koro, tarpor Start chapo.</div>
   <div class="warn" id="warn">Database connect kora nai – data temporary.</div>
 
   <div class="grid">
     <div class="card">
-      <h2>Sensing</h2>
+      <h2>Device Control</h2>
       <div class="fields">
-        <div><label>Location</label><input id="loc" placeholder="e.g. Lab Room 2"></div>
-        <div><label>Connected sensor</label><select id="sensor"></select></div>
+        <div><label>Location</label><input id="deviceLoc" value="Lab Room 2" maxlength="80" placeholder="e.g. Lab Room 2"></div>
+        <div><label>Connected sensor</label><select id="deviceSensor">
+          <option value="MQ-135">MQ-135</option>
+          <option value="MQ-5">MQ-5 (LPG / Natural Gas)</option>
+          <option value="MQ-7">MQ-7 (CO-sensitive)</option>
+          <option value="MQ-8">MQ-8 (Hydrogen-sensitive)</option>
+          <option value="MH-Z19B">MH-Z19B (CO₂)</option>
+          <option value="DHT11">DHT11 (Temperature & Humidity)</option>
+        </select></div>
       </div>
-      <div class="msg" id="hint"></div>
-      <p style="margin:14px 0 0;display:flex;gap:8px">
-        <button id="start">▶ Start sensing</button>
-        <button id="stop" class="stop" style="display:none">■ Stop</button>
-      </p>
-      <div class="msg" id="sStatus"></div>
-
-      <details open><summary>ESP8266 Wi-Fi Control</summary>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button id="deviceStart">▶ Start</button>
+        <button id="deviceStop" class="stop">■ Stop</button>
+      </div>
+      <div class="msg" id="deviceStatus" aria-live="polite">ESP8266 control status loading…</div>
+      <input id="deviceName" value="OxyTrack" maxlength="40" style="display:none">
+      <button id="deviceSave" style="display:none">Save</button>
+      <button id="setBaseline" style="display:none">Set baseline</button>
+      <div id="baselineStatus" style="display:none"></div>
+      <details style="margin-top:14px">
+        <summary>Advanced: USB Serial / Manual test</summary>
         <div class="fields" style="margin-top:10px">
-          <div><label>Select sensor for ESP8266</label><select id="deviceSensor"><option value="MQ-135">MQ-135</option><option value="MQ-5">MQ-5</option><option value="MQ-7">MQ-7</option><option value="MQ-8">MQ-8 (Hydrogen-sensitive)</option><option value="MH-Z19B">MH-Z19B (CO₂)</option><option value="DHT11">DHT11 (Temperature & Humidity)</option></select></div><div><label>Device / Sensor Name</label><input id="deviceName" value="MQ-135" maxlength="40"></div>
-          <div><label>Location</label><input id="deviceLoc" value="Lab Room 2" maxlength="80"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button id="deviceStart">▶ Start device</button>
-            <button id="deviceStop" class="stop">■ Stop device</button>
-            <button id="deviceSave" class="ghost">Save name</button>
+          <div><label>USB Serial Location</label><input id="loc" placeholder="e.g. Lab Room 2"></div>
+          <div><label>USB Serial Sensor</label><select id="sensor"></select></div>
+          <div class="two">
+            <div><label>Baud rate</label><input id="baud" type="number" value="115200"></div>
+            <div><label>Save every (sec)</label><input id="every" type="number" min="1" value="5"></div>
           </div>
-          <div class="msg" id="deviceStatus">ESP8266 control status loading…</div>
-          <div><button id="setBaseline" class="ghost">Set current reading as clean-air baseline</button></div>
-          <div class="baseline-note" id="baselineStatus">MQ-135 baseline loading…</div>
-          <div class="baseline-note">Status is a relative MQ-135 sensor-response indicator, not an official AQI or medical-grade air-quality measurement. Set the baseline only when the surrounding air is known to be relatively clean.</div>
-        </div>
-        <p class="msg">Website theke Start/Stop control pete ESP8266-er updated firmware lagbe. Device server theke control check korbe.</p>
-      </details>
-
-
-      <details><summary>Device settings</summary>
-        <div class="two" style="margin-top:10px">
-          <div><label>Baud rate</label><input id="baud" type="number" value="115200"></div>
-          <div><label>Save every (sec)</label><input id="every" type="number" min="1" value="5"></div>
-        </div>
-        <p class="msg">Board (Arduino/ESP32) USB diye computer e lagao, ar Serial e protibar ekta line e value pathao, jemon <code>412.5</code>. DHT11 e <code>29.4,78</code> (temperature,humidity).</p>
-      </details>
-      <details><summary>Test reading (device chhara)</summary>
-        <div class="two" style="margin-top:10px">
-          <div><label>Value</label><input id="mval" type="number" step="any"></div>
+          <div><label>Manual test value</label><input id="mval" type="number" step="any"></div>
           <div id="mhumWrap" style="display:none"><label>Humidity (%)</label><input id="mhum" type="number" step="any"></div>
+          <button class="ghost" id="msave">Save test reading</button>
+          <button id="start" style="display:none">USB Start</button>
+          <button id="stop" class="stop" style="display:none">USB Stop</button>
+          <div class="msg" id="hint"></div>
+          <div class="msg" id="sStatus"></div>
         </div>
-        <p style="margin:10px 0 0"><button class="ghost" id="msave">Save test reading</button></p>
       </details>
-      <details><summary>Wi-Fi (ESP32 direct) hole</summary>
-        <p class="msg">Ei address e JSON POST korlei save hobe:</p>
-        <pre id="snip"></pre>
-      </details>
+      <div id="h2ReferenceStatus" style="display:none"></div>
+      <button id="setH2Reference" style="display:none">Save reference</button>
+      <pre id="snip" style="display:none"></pre>
     </div>
 
     <div class="card" id="chartCard">
@@ -120,7 +114,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     </div>
   </div>
 
-  <div class="card" style="margin-top:16px" id="mqStability">
+  <div class="card" style="display:none" id="mqStability">
     <h2>📈 MQ-135 Sensor Stability</h2>
     <div class="msg">সর্বশেষ ২০টি MQ-135 reading থেকে ওঠানামা দেখায়। এটি শুধু sensor stability check—এটি AQI বা বাতাস নিরাপদ কি না তা নির্ধারণ করে না।</div>
     <div class="analysis-meta">
@@ -132,7 +126,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     <div class="analysis-result" id="stabilityResult" aria-live="polite">MQ-135 reading-এর অপেক্ষায়…</div>
   </div>
 
-  <div class="card" style="margin-top:16px" id="mq135Metrics">
+  <div class="card" style="display:none" id="mq135Metrics">
     <h2>🌫️ MQ-135 Response Scale</h2>
     <div class="msg">ADC-normalized relative response (0–100%); এটি gas concentration বা official AQI নয়।</div>
     <div class="analysis-meta">
@@ -144,7 +138,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     <div class="baseline-note">এই percentage শুধু ADC-এর normalized display scale; প্রকৃত gas percentage, AQI বা safety status নয়।</div>
   </div>
 
-  <div class="card" style="margin-top:16px" id="mq8Metrics">
+  <div class="card" style="display:none" id="mq8Metrics">
     <h2>🧪 MQ-8 Hydrogen Response Scale</h2>
     <div class="msg">ADC-normalized relative response (0–100%); এটি Hydrogen concentration বা leak measurement নয়।</div>
     <div class="analysis-meta">
@@ -158,7 +152,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     <div class="baseline-note">*Estimated PPM হলো ADC × (1000/1023) linear display scaling; প্রকৃত PPM নয়। এই comparison experimental ADC reference মাত্র; ADC বাড়া বা কমা দিয়ে Hydrogen concentration নির্ধারণ করা যায় না। MQ-8 cross-sensitive। নির্ভরযোগ্য concentration measurement-এর জন্য gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
   </div>
 
-  <div class="card" style="margin-top:16px" id="sampleAnalysis">
+  <div class="card" style="display:none" id="sampleAnalysis">
     <h2>🧪 MQ-135 Final Air Check</h2>
     <div class="msg">Start collection চাপলে এরপর থেকে যতগুলো নতুন MQ-135 sample আসবে, সবগুলো জমা হবে। Finish চাপলে sample সংখ্যার average দিয়ে একটি final status দেখাবে। নির্দিষ্ট sample সংখ্যা লাগবে না।</div>
     <div class="analysis-actions" style="margin-top:12px">
@@ -182,7 +176,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
       <button id="delSel" class="stop" style="display:none">🗑 Delete selected (<span id="selN">0</span>)</button>
     </div>
     <div class="wrap"><table>
-      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min (PPM*)</th><th>Max (PPM*)</th><th>Average (PPM*)</th><th>Average Response %</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Average Response %</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
       <tbody id="sRows"><tr><td colspan="11" class="msg">Loading…</td></tr></tbody>
     </table></div>
     <div class="msg" id="sCount"></div>
@@ -437,7 +431,7 @@ async function loadDeviceControl(){
     const j = await r.json();
     if(!r.ok) throw new Error(j.error || 'Could not load device settings');
     $('deviceSensor').value = j.sensor || 'MQ-135';
-    $('deviceName').value = j.name || 'MQ-135';
+    $('deviceName').value = j.name || 'OxyTrack';
     $('deviceLoc').value = j.location || 'Lab Room 2';
     $('deviceStatus').textContent = 'Device ' + (j.enabled ? 'STARTED' : 'STOPPED') + ' · ' + $('deviceName').value + ' · ' + $('deviceLoc').value;
     mq135Baseline = Number(j.airBaseline) > 0 ? Number(j.airBaseline) : null;
