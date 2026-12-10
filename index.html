@@ -143,13 +143,14 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     <div class="msg">ADC-normalized relative response (0–100%); এটি Hydrogen concentration বা leak measurement নয়।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
+      <div><label>Estimated PPM*</label><b id="mq8EstimatedPpm">—</b></div>
       <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
       <div><label>Response Band</label><b id="mq8Status">Waiting for reading</b></div>
     </div>
     <div class="analysis-actions"><button id="setH2Reference" class="ghost">Save experimental ADC reference</button></div>
     <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference is optional and does not calibrate gas concentration.</div>
     <div class="baseline-note">Response bands: Low 0–24.9%, Average 25–49.9%, Elevated 50–74.9%, High 75–100%.</div>
-    <div class="baseline-note">*Estimated PPM হলো ADC × (1000/1023) linear display scaling; প্রকৃত PPM নয়। এই comparison experimental ADC reference মাত্র; ADC বাড়া বা কমা দিয়ে Hydrogen concentration নির্ধারণ করা যায় না। MQ-8 cross-sensitive। নির্ভরযোগ্য concentration measurement-এর জন্য gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
+    <div class="baseline-note">*AirWatch project-এর মতো linear placeholder: Estimated PPM* = filtered ADC × (1000/1023)। এটি কেবল experimental display index; প্রকৃত বা validated Hydrogen PPM নয়। MQ-8 cross-sensitive; নির্ভরযোগ্য concentration পেতে gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
   </div>
 
   <div class="card" style="display:none" id="sampleAnalysis">
@@ -176,8 +177,8 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
       <button id="delSel" class="stop" style="display:none">🗑 Delete selected (<span id="selN">0</span>)</button>
     </div>
     <div class="wrap"><table>
-      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Average Response %</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
-      <tbody id="sRows"><tr><td colspan="11" class="msg">Loading…</td></tr></tbody>
+      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Average Estimated PPM* (MQ-8)</th><th>Average Response %</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
+      <tbody id="sRows"><tr><td colspan="12" class="msg">Loading…</td></tr></tbody>
     </table></div>
     <div class="msg" id="sCount"></div>
     <div class="msg">📈 diagram dekhabe · ✕ ekta row muchhbe · tick diye (ba upore er box diye shob) select kore 🗑 Delete selected chaple ek shathe muchhbe.</div>
@@ -241,13 +242,16 @@ function renderMq8Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-8');
   if(!rd){
     $('mq8RawAdc').textContent = '—';
+    $('mq8EstimatedPpm').textContent = '—';
     $('mq8Response').textContent = '—';
     $('mq8Status').textContent = 'No MQ-8 reading';
     return;
   }
   const adc = Number(rd.rawADC ?? rd.value);
   const pct = adcResponsePercent(adc);
+  const estimatedPpm = Number(rd.estimatedPpm ?? (adc * (1000 / 1023)));
   $('mq8RawAdc').textContent = adc.toFixed(2) + ' ADC';
+  $('mq8EstimatedPpm').textContent = estimatedPpm.toFixed(1) + ' *';
   $('mq8Response').textContent = pct.toFixed(1) + '%';
   $('mq8Status').textContent = responseBand(pct);
 }
@@ -359,12 +363,13 @@ function renderRows(){
   $('sRows').innerHTML = list.length ? list.map((r) =>
     '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td><input type="checkbox" data-sel="' + esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td>' + esc(r.location) + '</td><td><b>' + esc(r.deviceName ? r.deviceName + ' (' + r.sensor + ')' : r.sensor) + '</b></td>'
     + '<td class="num">' + f2(r.min, r.unit) + '</td><td class="num">' + f2(r.max, r.unit) + '</td><td class="num">' + f2(r.avg, r.unit) + '</td>'
+    + '<td class="num">' + (r.sensor === 'MQ-8' && r.avgEstimatedPpm != null ? Number(r.avgEstimatedPpm).toFixed(1) + ' *' : '—') + '</td>'
     + '<td class="num">' + (r.avgResponsePercent == null ? '—' : Number(r.avgResponsePercent).toFixed(1) + '%') + '</td>'
     + '<td class="num">' + (r.humidity == null ? '—' : Number(r.humidity).toFixed(1) + '%') + '</td><td class="num">' + r.samples + '</td>'
     + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span></td>'
     + '<td style="white-space:nowrap"><button class="ghost" data-view="' + esc(r.id) + '" style="padding:3px 9px" title="Diagram dekho">📈</button> '
     + '<button class="ghost" data-del="' + esc(r.id) + '" style="padding:3px 9px" title="Muchhe felo">✕</button></td></tr>'
-  ).join('') : '<tr><td colspan="11" class="msg">Kichu paoa jay nai.</td></tr>';
+  ).join('') : '<tr><td colspan="12" class="msg">Kichu paoa jay nai.</td></tr>';
   $('sCount').textContent = list.length + ' / ' + rows.length + ' row';
   updateSel();
 }
