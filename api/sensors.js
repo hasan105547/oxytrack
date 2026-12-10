@@ -28,6 +28,22 @@ const LIMITS = {
   'DHT11': [[15, 'Cold'], [25, 'Comfortable'], [35, 'Warm']],
 };
 const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
+// IQR filter: remove isolated statistical outliers from display summaries/plots.
+// Keep all original readings in storage; filtering never deletes source data.
+function iqrFilter(readings) {
+  const valid = readings.filter(rd => Number.isFinite(Number(rd.value)));
+  if (valid.length < 8) return valid;
+  const sorted = valid.map(rd => Number(rd.value)).sort((a,b) => a-b);
+  const quantile = (arr, q) => {
+    const pos = (arr.length - 1) * q, base = Math.floor(pos), rest = pos - base;
+    return arr[base + 1] === undefined ? arr[base] : arr[base] + rest * (arr[base + 1] - arr[base]);
+  };
+  const q1 = quantile(sorted, 0.25), q3 = quantile(sorted, 0.75), iqr = q3 - q1;
+  const low = q1 - 1.5 * iqr, high = q3 + 1.5 * iqr;
+  const kept = valid.filter(rd => Number(rd.value) >= low && Number(rd.value) <= high);
+  return kept.length >= Math.max(5, Math.ceil(valid.length * 0.5)) ? kept : valid;
+}
+
 const statusFor = (sensor, v, airBaseline) => {
   // MQ-8 readings are raw ADC until gas-specific calibration is performed.
   if (sensor === 'MQ-8') return 'Uncalibrated';
@@ -149,12 +165,31 @@ module.exports = async (req, res) => {
       }
       const isPpmRecord = (x) => String(x && x.unit || '').trim().toLowerCase() === 'ppm';
       if (req.query && req.query.id) {
-        const readings = (await s.readsFor(String(req.query.id))).filter((rd) => !isPpmRecord(rd));
-        return res.status(200).json({ readings });
+        const source = (await s.readsFor(String(req.query.id))).filter((rd) => !isPpmRecord(rd));
+        const readings = iqrFilter(source);
+        return res.status(200).json({ readings, sourceCount: source.length, filteredCount: source.length - readings.length });
       }
-      const rows = (await s.rows()).filter((row) => !isPpmRecord(row));
+      const sourceRows = (await s.rows()).filter((row) => !isPpmRecord(row));
+      const rows = [];
+      const allowedTimes = new Set();
+      for (const row of sourceRows) {
+        const source = (await s.readsFor(row.id)).filter((rd) => !isPpmRecord(rd));
+        if (!source.length) { rows.push(row); continue; }
+        const kept = iqrFilter(source);
+        kept.forEach(rd => allowedTimes.add(rd.t + '|' + row.id));
+        const vals = kept.map(rd => Number(rd.value));
+        const humidityVals = kept.map(rd => num(rd.humidity)).filter(v => v != null);
+        const avg = vals.reduce((a,b) => a+b, 0) / vals.length;
+        const deviceCfg = row.sensor === 'MQ-135' ? await s.getDevice() : null;
+        rows.push({ ...row, min: Math.min(...vals), max: Math.max(...vals), avg,
+          samples: kept.length,
+          humidity: humidityVals.length ? humidityVals.reduce((a,b)=>a+b,0)/humidityVals.length : null,
+          hn: humidityVals.length,
+          status: statusFor(row.sensor, avg, deviceCfg && deviceCfg.airBaseline) });
+      }
       const alive = new Set(rows.map((x) => x.id));
-      const readings = (await s.reads()).filter((rd) => alive.has(keyOf(rd.location, rd.sensor)) && !isPpmRecord(rd));
+      const allRecent = (await s.reads()).filter((rd) => alive.has(keyOf(rd.location, rd.sensor)) && !isPpmRecord(rd));
+      const readings = allRecent.filter(rd => allowedTimes.has(rd.t + '|' + keyOf(rd.location, rd.sensor)));
       return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows, readings });
     }
     if (req.method === 'POST') {
