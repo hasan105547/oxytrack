@@ -52,11 +52,31 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 .baseline-note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45}
 .analysis-meta{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0}.analysis-meta b{font-size:20px;display:block}.analysis-result{padding:14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);margin-top:12px}.analysis-actions{display:flex;gap:8px;flex-wrap:wrap}
 .warn{background:#f59e0b22;border:1px solid #f59e0b;color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none}
+
+/* AirWatch-inspired dashboard visual refresh */
+:root{--bg:#eef4f7;--card:rgba(255,255,255,.86);--text:#172b3a;--muted:#647789;--border:#d8e3ea;--accent:#149ece}
+body{background:linear-gradient(135deg,#dceff4 0%,#f5f7fa 48%,#e4e9fb 100%);padding:28px 0 42px}
+main{max-width:1180px;padding:22px}
+h1{font-size:32px;letter-spacing:-.7px;color:#102f46}
+.sub{font-size:14px;margin-bottom:24px}
+.grid{grid-template-columns:minmax(300px,.9fr) minmax(380px,1.1fr);gap:22px}
+.card{border-radius:20px;background:var(--card);border-color:rgba(180,201,215,.72);box-shadow:0 12px 32px rgba(34,72,94,.09);backdrop-filter:blur(10px);padding:22px}
+.card h2{font-size:18px;color:#17384e}
+.aqi{width:min(100%,310px);aspect-ratio:1;height:auto;margin:12px auto 18px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#17384e!important;background:radial-gradient(circle at center,#fff 0 57%,transparent 58%),conic-gradient(#6b6bd6 0 25%,#e74f4f 25% 50%,#fc921f 50% 75%,#149ece 75% 100%)!important;box-shadow:0 12px 28px rgba(28,69,92,.14);border:0}
+.aqi b{font-size:38px;color:#17384e;max-width:82%;overflow-wrap:anywhere}
+.aqi span{font-size:13px;color:#607486;max-width:78%;text-align:center;line-height:1.45}
+#chart{margin-top:10px;min-height:150px}
+input,select{border-color:#d5e1e8;background:rgba(255,255,255,.9)}
+button{box-shadow:0 4px 10px rgba(20,90,110,.12)}
+button.ghost{box-shadow:none}
+.wrap{border-radius:14px}
+@media(max-width:760px){body{padding:12px 0 24px}main{padding:12px}.grid{grid-template-columns:1fr}.card{padding:16px}.aqi{width:min(100%,270px)}}
+
 </style>
 </head>
 <body>
 <main>
-  <h1>🌿 OxyTrack</h1>
+  <header style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:8px"><h1>🌿 OxyTrack</h1><span style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#39758b">SMART SENSOR DASHBOARD</span></header>
   <div class="sub">Location select koro, connected sensor choose koro, tarpor Start chapo.</div>
   <div class="warn" id="warn">Database connect kora nai – data temporary.</div>
 
@@ -143,14 +163,13 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     <div class="msg">ADC-normalized relative response (0–100%); এটি Hydrogen concentration বা leak measurement নয়।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
-      <div><label>Estimated PPM*</label><b id="mq8EstimatedPpm">—</b></div>
       <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
       <div><label>Response Band</label><b id="mq8Status">Waiting for reading</b></div>
     </div>
     <div class="analysis-actions"><button id="setH2Reference" class="ghost">Save experimental ADC reference</button></div>
     <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference is optional and does not calibrate gas concentration.</div>
     <div class="baseline-note">Response bands: Low 0–24.9%, Average 25–49.9%, Elevated 50–74.9%, High 75–100%.</div>
-    <div class="baseline-note">*AirWatch project-এর মতো linear placeholder: Estimated PPM* = filtered ADC × (1000/1023)। এটি কেবল experimental display index; প্রকৃত বা validated Hydrogen PPM নয়। MQ-8 cross-sensitive; নির্ভরযোগ্য concentration পেতে gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
+    <div class="baseline-note">MQ-8-এর raw ADC ও relative response দেখানো হচ্ছে। R0/RL calibration এবং validated gas-specific curve ছাড়া প্রকৃত Hydrogen PPM দেখানো হবে না। এটি leak-safety detector নয়।</div>
   </div>
 
   <div class="card" style="display:none" id="sampleAnalysis">
@@ -177,7 +196,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
       <button id="delSel" class="stop" style="display:none">🗑 Delete selected (<span id="selN">0</span>)</button>
     </div>
     <div class="wrap"><table>
-      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Average Estimated PPM* (MQ-8)</th><th>Average Response %</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="selAll" title="Shob select / unselect"></th><th>Location</th><th>Sensor</th><th>Min</th><th>Max</th><th>Average</th><th>Average Response %</th><th>Humidity</th><th>Samples</th><th>Status</th><th></th></tr></thead>
       <tbody id="sRows"><tr><td colspan="12" class="msg">Loading…</td></tr></tbody>
     </table></div>
     <div class="msg" id="sCount"></div>
@@ -242,16 +261,13 @@ function renderMq8Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-8');
   if(!rd){
     $('mq8RawAdc').textContent = '—';
-    $('mq8EstimatedPpm').textContent = '—';
     $('mq8Response').textContent = '—';
     $('mq8Status').textContent = 'No MQ-8 reading';
     return;
   }
   const adc = Number(rd.rawADC ?? rd.value);
   const pct = adcResponsePercent(adc);
-  const estimatedPpm = Number(rd.estimatedPpm ?? (adc * (1000 / 1023)));
   $('mq8RawAdc').textContent = adc.toFixed(2) + ' ADC';
-  $('mq8EstimatedPpm').textContent = estimatedPpm.toFixed(1) + ' *';
   $('mq8Response').textContent = pct.toFixed(1) + '%';
   $('mq8Status').textContent = responseBand(pct);
 }
@@ -363,7 +379,6 @@ function renderRows(){
   $('sRows').innerHTML = list.length ? list.map((r) =>
     '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td><input type="checkbox" data-sel="' + esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td>' + esc(r.location) + '</td><td><b>' + esc(r.deviceName ? r.deviceName + ' (' + r.sensor + ')' : r.sensor) + '</b></td>'
     + '<td class="num">' + f2(r.min, r.unit) + '</td><td class="num">' + f2(r.max, r.unit) + '</td><td class="num">' + f2(r.avg, r.unit) + '</td>'
-    + '<td class="num">' + (r.sensor === 'MQ-8' && r.avgEstimatedPpm != null ? Number(r.avgEstimatedPpm).toFixed(1) + ' *' : '—') + '</td>'
     + '<td class="num">' + (r.avgResponsePercent == null ? '—' : Number(r.avgResponsePercent).toFixed(1) + '%') + '</td>'
     + '<td class="num">' + (r.humidity == null ? '—' : Number(r.humidity).toFixed(1) + '%') + '</td><td class="num">' + r.samples + '</td>'
     + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span></td>'
