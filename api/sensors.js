@@ -40,40 +40,29 @@ const responseStatus = (pct) => {
   if (pct < 75) return 'Elevated response';
   return 'High response';
 };
-// MQ-8 display-only conversion: map 10-bit ADC (0..1023) to a 0..1000
-// PPM-like index, following the simple uncalibrated display approach requested.
-// This is NOT a measured hydrogen concentration or a validated PPM result.
-const mq8DisplayPpm = (adc) => clamp(Number(adc), 0, 1023) * (1000 / 1023);
+// Reference-project display mapping for every analog MQ sensor.
+// The reference firmware averages 16 ADC samples, then maps 0..1023 to 0..1000.
+// This is an experimental PPM-like display index, NOT measured gas concentration.
+const mqDisplayPpm = (adc) => clamp(Number(adc), 0, 1023) * (1000 / 1023);
 function displayReading(rd) {
   if (!rd) return rd;
-  if (rd.sensor === 'MQ-8' && String(rd.unit).toUpperCase() === 'ADC') {
-    const raw = Number(rd.value);
-    const pct = responsePercent(raw);
-    return { ...rd, rawADC: raw, value: mq8DisplayPpm(raw),
-      responsePercent: pct, status: responseStatus(pct), unit: 'PPM*' };
-  }
   if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
-    return { ...rd, rawADC: raw, responsePercent: pct, status: responseStatus(pct), unit: 'ADC' };
+    return { ...rd, rawADC: raw, value: mqDisplayPpm(raw),
+      responsePercent: pct, status: responseStatus(pct), unit: 'PPM*' };
   }
   return rd;
 }
 function displayRow(row) {
   if (!row) return row;
-  if (row.sensor === 'MQ-8' && String(row.unit).toUpperCase() === 'ADC') {
-    const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
-    return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
-      min: row.min == null ? null : mq8DisplayPpm(row.min),
-      max: row.max == null ? null : mq8DisplayPpm(row.max),
-      avg: row.avg == null ? null : mq8DisplayPpm(row.avg),
-      avgResponsePercent, unit: 'PPM*',
-      status: responseStatus(avgResponsePercent ?? 0) };
-  }
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
     const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
     return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
-      avgResponsePercent, unit: 'ADC',
+      min: row.min == null ? null : mqDisplayPpm(row.min),
+      max: row.max == null ? null : mqDisplayPpm(row.max),
+      avg: row.avg == null ? null : mqDisplayPpm(row.avg),
+      avgResponsePercent, unit: 'PPM*',
       status: responseStatus(avgResponsePercent ?? 0) };
   }
   return row;
