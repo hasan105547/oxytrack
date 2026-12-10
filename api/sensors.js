@@ -205,7 +205,7 @@ module.exports = async (req, res) => {
       const allowedTimes = new Set();
       for (const row of sourceRows) {
         const source = (await s.readsFor(row.id)).filter((rd) => !isPpmRecord(rd));
-        if (!source.length) { rows.push(row); continue; }
+        if (!source.length) { rows.push(displayRow(row)); continue; }
         const kept = iqrFilter(source);
         kept.forEach(rd => allowedTimes.add(rd.t + '|' + row.id));
         const vals = kept.map(rd => Number(rd.value));
