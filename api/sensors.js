@@ -42,15 +42,12 @@ const responseStatus = (pct) => {
 };
 // MQ modules are experimental analog-response sensors here.
 // Preserve raw ADC values; never relabel ADC as PPM.
-// AirWatch-style linear placeholder for display only; NOT validated H2 ppm.
-const adcToEstimatedPpm = (adc) => clamp(Number(adc), 0, 1023) * (1000 / 1023);
 function displayReading(rd) {
   if (!rd) return rd;
   if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
-    const extra = rd.sensor === 'MQ-8' ? { estimatedPpm: adcToEstimatedPpm(raw) } : {};
-    return { ...rd, ...extra, rawADC: raw, responsePercent: pct, status: responseStatus(pct), unit: 'ADC' };
+    return { ...rd, rawADC: raw, responsePercent: pct, status: responseStatus(pct), unit: 'ADC' };
   }
   return rd;
 }
@@ -58,29 +55,25 @@ function displayRow(row) {
   if (!row) return row;
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
     const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
-    const extra = row.sensor === 'MQ-8' && row.avg != null
-      ? { avgEstimatedPpm: adcToEstimatedPpm(row.avg) } : {};
-    return { ...row, ...extra, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
+    return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
       avgResponsePercent, unit: 'ADC',
       status: responseStatus(avgResponsePercent ?? 0) };
   }
   return row;
 }
 
-// IQR filter: remove isolated statistical outliers from display summaries/plots.
-// Keep all original readings in storage; filtering never deletes source data.
+// IQR outlier trimming, matching the reference project's summary method.
+// Original readings remain stored; only summary/chart calculations are filtered.
 function iqrFilter(readings) {
   const valid = readings.filter(rd => Number.isFinite(Number(rd.value)));
-  if (valid.length < 8) return valid;
-  const sorted = valid.map(rd => Number(rd.value)).sort((a,b) => a-b);
-  const quantile = (arr, q) => {
-    const pos = (arr.length - 1) * q, base = Math.floor(pos), rest = pos - base;
-    return arr[base + 1] === undefined ? arr[base] : arr[base] + rest * (arr[base + 1] - arr[base]);
-  };
-  const q1 = quantile(sorted, 0.25), q3 = quantile(sorted, 0.75), iqr = q3 - q1;
-  const low = q1 - 1.5 * iqr, high = q3 + 1.5 * iqr;
-  const kept = valid.filter(rd => Number(rd.value) >= low && Number(rd.value) <= high);
-  return kept.length >= Math.max(5, Math.ceil(valid.length * 0.5)) ? kept : valid;
+  const nums = valid.map(rd => Number(rd.value)).sort((a, b) => a - b);
+  if (nums.length < 4) return valid;
+  const q1 = nums[Math.floor(nums.length / 4)];
+  const q3 = nums[Math.floor((nums.length * 3) / 4)];
+  const iqr = q3 - q1;
+  const low = q1 - 1.5 * iqr;
+  const high = q3 + 1.5 * iqr;
+  return valid.filter(rd => Number(rd.value) >= low && Number(rd.value) <= high);
 }
 
 const statusFor = (sensor, v, airBaseline) => {
