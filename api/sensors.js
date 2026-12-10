@@ -198,7 +198,10 @@ module.exports = async (req, res) => {
       const isPpmRecord = (x) => String(x && x.unit || '').trim().toLowerCase() === 'ppm';
       if (req.query && req.query.id) {
         const source = (await s.readsFor(String(req.query.id))).filter((rd) => !isPpmRecord(rd));
-        const kept = iqrFilter(source);\n        const values = kept.map(rd => Number(rd.value));\n        const range = values.length ? { min: Math.min(...values), max: Math.max(...values) } : null;\n        const readings = kept.map(rd => displayReading(rd, range));
+        const kept = iqrFilter(source);
+        const values = kept.map(rd => Number(rd.value));
+        const range = values.length ? { min: Math.min(...values), max: Math.max(...values) } : null;
+        const readings = kept.map(rd => displayReading(rd, range));
         return res.status(200).json({ readings, sourceCount: source.length, filteredCount: source.length - readings.length });
       }
       const sourceRows = (await s.rows()).filter((row) => !isPpmRecord(row));
@@ -211,7 +214,8 @@ module.exports = async (req, res) => {
         kept.forEach(rd => allowedTimes.add(rd.t + '|' + row.id));
         const vals = kept.map(rd => Number(rd.value));
         const humidityVals = kept.map(rd => num(rd.humidity)).filter(v => v != null);
-        const avg = vals.reduce((a,b) => a+b, 0) / vals.length;\n        const range = { min: Math.min(...vals), max: Math.max(...vals) };
+        const avg = vals.reduce((a,b) => a+b, 0) / vals.length;
+        const range = { min: Math.min(...vals), max: Math.max(...vals) };
         const deviceCfg = row.sensor === 'MQ-135' ? await s.getDevice() : null;
         rows.push(displayRow({ ...row, min: range.min, max: range.max, avg,
           samples: kept.length,
@@ -221,7 +225,14 @@ module.exports = async (req, res) => {
       }
       const alive = new Set(rows.map((x) => x.id));
       const allRecent = (await s.reads()).filter((rd) => alive.has(keyOf(rd.location, rd.sensor)) && !isPpmRecord(rd));
-      const ranges = new Map();\n      for (const row of sourceRows) {\n        const source = (await s.readsFor(row.id)).filter(rd => !isPpmRecord(rd));\n        const kept = iqrFilter(source);\n        const vals = kept.map(rd => Number(rd.value));\n        if (vals.length) ranges.set(row.id, { min: Math.min(...vals), max: Math.max(...vals) });\n      }\n      const readings = allRecent.filter(rd => allowedTimes.has(rd.t + '|' + keyOf(rd.location, rd.sensor))).map(rd => displayReading(rd, ranges.get(keyOf(rd.location, rd.sensor))));
+      const ranges = new Map();
+      for (const row of sourceRows) {
+        const source = (await s.readsFor(row.id)).filter(rd => !isPpmRecord(rd));
+        const kept = iqrFilter(source);
+        const vals = kept.map(rd => Number(rd.value));
+        if (vals.length) ranges.set(row.id, { min: Math.min(...vals), max: Math.max(...vals) });
+      }
+      const readings = allRecent.filter(rd => allowedTimes.has(rd.t + '|' + keyOf(rd.location, rd.sensor))).map(rd => displayReading(rd, ranges.get(keyOf(rd.location, rd.sensor))));
       return res.status(200).json({ persistent: s.persistent, catalog: CATALOG, rows, readings });
     }
     if (req.method === 'POST') {
