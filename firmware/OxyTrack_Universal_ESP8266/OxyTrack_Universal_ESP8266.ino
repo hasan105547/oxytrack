@@ -1,5 +1,5 @@
 /*
-  OxyTrack ESP8266 - MQ-8 raw ADC firmware
+  OxyTrack ESP8266 - MQ gas-sensor raw ADC firmware
   Board: Flying Fish UNO R3 + ESP8266 combo (ESP8266 side)
   Select Generic ESP8266 Module in Arduino IDE.
   Replace Wi-Fi placeholders with the same credentials already used by your board.
@@ -93,11 +93,27 @@ void fetchDeviceConfig() {
   http.end();
 }
 
-void sendMQ8Reading() {
-  if (!deviceEnabled || sensorName != "MQ-8") return;
+bool isMqAnalogSensor(const String& sensor) {
+  return sensor == "MQ-135" || sensor == "MQ-5" ||
+         sensor == "MQ-7" || sensor == "MQ-8";
+}
+
+int readMqAverage() {
+  const int SAMPLE_COUNT = 16; // same averaging count as the reference firmware
+  long total = 0;
+  for (int i = 0; i < SAMPLE_COUNT; i++) {
+    total += analogRead(A0);
+    delay(4);
+    yield();
+  }
+  return (int)(total / SAMPLE_COUNT);
+}
+
+void sendMQReading() {
+  if (!deviceEnabled || !isMqAnalogSensor(sensorName)) return;
   if (!connectWiFi()) return;
 
-  int raw = analogRead(A0);
+  int raw = readMqAverage();
   HTTPClient http;
   tls.setInsecure();
   if (!http.begin(tls, SERVER_URL)) {
@@ -112,7 +128,7 @@ void sendMQ8Reading() {
   payload += "\"value\":" + String(raw);
   payload += "}";
   int code = http.POST(payload);
-  Serial.print("Sensor: MQ-8 | Raw ADC: ");
+  Serial.print("Sensor: " + sensorName + " | Average ADC: ");
   Serial.println(raw);
   Serial.print("Server HTTP: ");
   Serial.println(code);
@@ -135,9 +151,9 @@ void loop() {
     lastConfigMs = now;
     fetchDeviceConfig();
   }
-  if (deviceEnabled && now - lastReadMs >= READ_MS) {
+  if (deviceEnabled && isMqAnalogSensor(sensorName) && now - lastReadMs >= READ_MS) {
     lastReadMs = now;
-    sendMQ8Reading();
+    sendMQReading();
   }
   delay(10);
 }
