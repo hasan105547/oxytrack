@@ -283,7 +283,13 @@ module.exports = async (req, res) => {
       if (!cat) return res.status(400).json({ error: 'Sensor ta chena jay nai' });
       if (value == null) return res.status(400).json({ error: 'Reading value dite hobe' });
       const hum = sensor === 'DHT11' ? num(b.humidity) : null;
-      const deviceName = String(b.deviceName || '').trim().slice(0, 40);
+      const submittedDeviceName = String(b.deviceName || '').trim().slice(0, 40);
+      // Older firmware/config may still send the default MQ-135 label after
+      // the user switches sensors. Replace only that stale default; preserve
+      // any intentional custom device name.
+      const deviceName = submittedDeviceName === 'MQ-135' && sensor !== 'MQ-135'
+        ? sensor
+        : submittedDeviceName;
 
       const id = keyOf(location, sensor);
       const old = await s.get(id);
