@@ -104,7 +104,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     <div class="card" id="chartCard">
       <h2>Latest reading</h2>
       <div class="aqi" id="result" style="background:#64748b"><b id="rVal">--</b><span id="rCat">Kono reading nai</span></div>
-      <h2 style="margin-top:18px" id="chartTitle">Diagram</h2>
+      <h2 style="margin-top:18px" id="chartTitle">Sensor trend</h2><div class="msg">IQR-filtered trend chart · Hover points for sample details</div>
       <svg id="chart" viewBox="0 0 400 150" width="100%" style="display:block"></svg>
     </div>
   </div>
@@ -122,8 +122,8 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
   </div>
 
   <div class="card" style="margin-top:16px" id="mq135Metrics">
-    <h2>🌫️ MQ-135 Air Quality Estimate</h2>
-    <div class="msg">ADC থেকে হিসাব করা experimental relative response। এটি নির্দিষ্ট গ্যাসের PPM বা official AQI নয়।</div>
+    <h2>🌫️ MQ-135 Estimated PPM*</h2>
+    <div class="msg">ADC থেকে linear scaling করা uncalibrated estimate; প্রকৃত gas concentration নয়।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mqRawAdc">—</b></div>
       <div><label>Estimated Gas Response</label><b id="mqGasResponse">—</b></div>
@@ -134,8 +134,8 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
   </div>
 
   <div class="card" style="margin-top:16px" id="mq8Metrics">
-    <h2>🧪 MQ-8 Hydrogen (H₂) Response Monitor</h2>
-    <div class="msg">MQ-8-এর raw ADC এবং saved reference-এর তুলনায় পরিবর্তন দেখায়। ADC পরিবর্তন একা Hydrogen-এর উপস্থিতি বা concentration প্রমাণ করে না। এটি Hydrogen PPM, leak alarm বা certified safety detector নয়।</div>
+    <h2>🧪 MQ-8 Estimated Hydrogen PPM*</h2>
+    <div class="msg">MQ-8-এর experimental estimated value। এটি calibrated Hydrogen concentration নয়; ADC পরিবর্তন একা Hydrogen উপস্থিতি বা concentration প্রমাণ করে না।</div>
     <div class="analysis-meta">
       <div><label>Raw ADC Reading</label><b id="mq8RawAdc">—</b></div>
       <div><label>ADC Change vs Reference</label><b id="mq8Response">—</b></div>
@@ -143,7 +143,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
     </div>
     <div class="analysis-actions"><button id="setH2Reference" class="ghost">Set current ADC as reference</button></div>
     <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference not set yet.</div>
-    <div class="baseline-note">এই comparison experimental ADC reference মাত্র; ADC বাড়া বা কমা দিয়ে Hydrogen concentration নির্ধারণ করা যায় না। MQ-8 cross-sensitive। নির্ভরযোগ্য concentration measurement-এর জন্য gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
+    <div class="baseline-note">*Estimated PPM হলো ADC × (1000/1023) linear display scaling; প্রকৃত PPM নয়। এই comparison experimental ADC reference মাত্র; ADC বাড়া বা কমা দিয়ে Hydrogen concentration নির্ধারণ করা যায় না। MQ-8 cross-sensitive। নির্ভরযোগ্য concentration measurement-এর জন্য gas-specific calibration ও independent validation দরকার। Leak safety-এর জন্য certified detector ব্যবহার করো।</div>
   </div>
 
   <div class="card" style="margin-top:16px" id="sampleAnalysis">
@@ -182,10 +182,10 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Safe:'#0d9488',Comfortable:'#16a34a',Moderate:'#ca8a04',Cold:'#2563eb',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
 const SENSORS = [
-  {id:'MQ-135', label:'MQ-135 (raw analog reading)', unit:'ADC', preheat:180, measures:'raw analog signal; not calibrated ppm'},
+  {id:'MQ-135', label:'MQ-135 (estimated display scale; raw ADC stored)', unit:'ADC', preheat:180, measures:'raw analog signal; not calibrated ppm'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ppm', preheat:180, measures:'LPG / natural gas'},
   {id:'MQ-7', label:'MQ-7 (Carbon Monoxide)', unit:'ppm', preheat:180, measures:'carbon monoxide'},
-  {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive raw ADC)', unit:'ADC', preheat:180, measures:'hydrogen-sensitive analog response; not calibrated ppm'},
+  {id:'MQ-8', label:'MQ-8 (estimated display scale; raw ADC stored)', unit:'ADC', preheat:180, measures:'hydrogen-sensitive analog response; not calibrated ppm'},
   {id:'MH-Z19B', label:'MH-Z19B (NDIR CO₂)', unit:'ppm', preheat:180, measures:'CO₂ (NDIR)'},
   {id:'DHT11', label:'DHT11 (Temperature & Humidity)', unit:'°C', preheat:2, measures:'temperature & humidity'},
 ];
@@ -214,7 +214,7 @@ $('sensor').onchange = onSensor; onSensor();
 /* ---------- result box ---------- */
 function showResult(rd, text){
   $('rVal').textContent = rd ? Number(rd.value).toFixed(2) + ' ' + (rd.unit || '') : '--';
-  const label = rd && rd.sensor === 'MQ-135' ? 'Estimated relative response · ' : '';
+  const label = rd && ['MQ-135','MQ-8'].includes(rd.sensor) ? 'Estimated PPM* · ' : '';
   $('rCat').textContent = text || (rd ? label + (rd.status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai');
   $('result').style.background = rd && rd.status ? (SC[rd.status] || '#64748b') : '#64748b';
 }
@@ -229,7 +229,7 @@ function renderMq8Metrics(){
     $('mq8Status').textContent = 'No MQ-8 reading';
     return;
   }
-  const adc = Number(rd.value);
+  const adc = Number(rd.rawADC ?? rd.value);
   $('mq8RawAdc').textContent = adc.toFixed(2) + ' ADC';
   if(!(h2Baseline > 0)){
     $('mq8Response').textContent = 'Reference needed';
@@ -249,7 +249,7 @@ function renderMq135Metrics(){
     $('mqAirStatus').textContent = 'No reading';
     return;
   }
-  const adc = Number(rd.value);
+  const adc = Number(rd.rawADC ?? rd.value);
   $('mqRawAdc').textContent = adc.toFixed(2) + ' ADC';
   if(!(mq135Baseline > 0)){
     $('mqGasResponse').textContent = 'Baseline needed';
@@ -271,7 +271,7 @@ function renderStability(){
     const matching = list.filter(rd => String(rd.location || '').trim().toLowerCase() === configuredLoc);
     if(matching.length) list = matching;
   }
-  const vals = list.slice(0, 20).map(rd => Number(rd.value));
+  const vals = list.slice(0, 20).map(rd => Number(rd.rawADC ?? rd.value));
   $('stabilityCount').textContent = vals.length;
   if(!vals.length){
     $('stabilityAverage').textContent = '—';
@@ -295,47 +295,54 @@ function renderStability(){
   }
 }
 
-/* ---------- diagram ---------- */
-const note = (t) => '<text x="200" y="75" text-anchor="middle" fill="#91a0b3" font-size="12">' + t + '</text>';
+/* ---------- professional sensor trend chart ---------- */
 function drawChart(){
-  const svg = $('chart'), row = rows.find((r) => r.id === chart.id);
-  if(!chart.id){ $('chartTitle').textContent = 'Diagram'; svg.innerHTML = note('Table theke kono row er 📈 e click koro'); return; }
-  $('chartTitle').textContent = 'Diagram – ' + (row ? row.location + ' · ' + row.sensor : chart.id);
-  const pts = chart.pts.slice(-200);
-  if(pts.length >= 2){
-    const vals = pts.map((p) => p.value), lo = Math.min(...vals), hi = Math.max(...vals), range = (hi - lo) || 1;
-    const X = (i) => 36 + i * (356 / (pts.length - 1)), Y = (v) => 118 - ((v - lo) / range) * 92;
-    let s = '<text x="2" y="26" fill="#91a0b3" font-size="10">' + hi.toFixed(1) + '</text><text x="2" y="121" fill="#91a0b3" font-size="10">' + lo.toFixed(1) + '</text>'
-      + '<polyline fill="none" stroke="#0ea5a4" stroke-width="2" points="' + pts.map((p, i) => X(i).toFixed(1) + ',' + Y(p.value).toFixed(1)).join(' ') + '"/>';
-    if(pts.length <= 60) s += pts.map((p, i) => '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.value).toFixed(1) + '" r="3.5" fill="' + (SC[p.status] || '#64748b') + '"><title>' + Number(p.value).toFixed(2) + ' ' + esc(p.unit || '') + ' – ' + fmtT(p.t) + '</title></circle>').join('');
-    s += '<text x="36" y="144" fill="#91a0b3" font-size="10">' + fmtT(pts[0].t) + '</text><text x="392" y="144" text-anchor="end" fill="#91a0b3" font-size="10">' + fmtT(pts[pts.length - 1].t) + '</text>'
-      + '<text x="392" y="12" text-anchor="end" fill="#91a0b3" font-size="10">' + pts.length + ' readings (' + esc(pts[0].unit || '') + ')</text>';
-    svg.innerHTML = s;
-  } else if(row && row.max != null){
-    const bars = [['Min', row.min], ['Average', row.avg], ['Max', row.max]];
-    const top = Math.max(...bars.map((b) => b[1])) || 1;
-    svg.innerHTML = bars.map((b, i) => {
-      const h = Math.max(2, (b[1] / top) * 80), x = 60 + i * 110;
-      return '<rect x="' + x + '" y="' + (110 - h) + '" width="70" height="' + h + '" rx="4" fill="#0ea5a4" opacity="' + (i === 1 ? 1 : .6) + '"/>'
-        + '<text x="' + (x + 35) + '" y="' + (104 - h) + '" text-anchor="middle" fill="#91a0b3" font-size="11">' + Number(b[1]).toFixed(2) + '</text>'
-        + '<text x="' + (x + 35) + '" y="126" text-anchor="middle" fill="#91a0b3" font-size="11">' + b[0] + '</text>';
-    }).join('') + '<text x="200" y="145" text-anchor="middle" fill="#91a0b3" font-size="10">Ei row er alada reading save kora nai – shudhu summary dekhacchi (' + esc(row.unit) + ')</text>';
-  } else svg.innerHTML = note('Ei row er kono reading nai');
+  const svg = $('chart'), row = rows.find(r => r.id === chart.id);
+  if(!chart.id){ $('chartTitle').textContent='Sensor trend'; svg.innerHTML=note('Select a sensor row from the table to view its trend'); return; }
+  $('chartTitle').textContent = 'Sensor trend — ' + (row ? row.location + ' · ' + row.sensor : chart.id);
+  const pts = chart.pts.slice(-200).filter(p => Number.isFinite(Number(p.value)));
+  if(pts.length < 2){
+    if(row && row.max != null){
+      const vals=[['Minimum',row.min],['Average',row.avg],['Maximum',row.max]];
+      const max=Math.max(...vals.map(x=>Number(x[1])||0))||1;
+      svg.innerHTML='<g font-family="system-ui" fill="#91a0b3" font-size="10">'+vals.map((v,i)=>{
+        const y=30+i*36, w=Math.max(2,(Number(v[1])/max)*250);
+        return '<text x="8" y="'+(y+10)+'">'+v[0]+'</text><rect x="82" y="'+y+'" width="250" height="14" rx="7" fill="currentColor" opacity=".10"/><rect x="82" y="'+y+'" width="'+w+'" height="14" rx="7" fill="#0ea5a4"/><text x="342" y="'+(y+11)+'" text-anchor="end">'+Number(v[1]).toFixed(2)+'</text>';
+      }).join('')+'</g>';
+    } else svg.innerHTML=note('Not enough readings for a trend yet');
+    return;
+  }
+  const W=720,H=280,L=58,R=18,T=22,B=42, vals=pts.map(p=>Number(p.value));
+  let lo=Math.min(...vals), hi=Math.max(...vals);
+  if(lo===hi){const pad=Math.max(1,Math.abs(lo)*.08);lo-=pad;hi+=pad;}
+  const pad=(hi-lo)*.12; lo-=pad; hi+=pad;
+  const X=i=>L+i*(W-L-R)/(pts.length-1), Y=v=>T+(hi-v)*(H-T-B)/(hi-lo);
+  const ticks=5, grid=Array.from({length:ticks+1},(_,i)=>lo+(hi-lo)*i/ticks);
+  const line=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(2)+' '+Y(Number(p.value)).toFixed(2)).join(' ');
+  const area=line+' L '+X(pts.length-1)+' '+(H-B)+' L '+X(0)+' '+(H-B)+' Z';
+  const unit=esc(pts[0].unit||'');
+  let out='<defs><linearGradient id="oxyArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#0ea5a4" stop-opacity=".28"/><stop offset="100%" stop-color="#0ea5a4" stop-opacity=".015"/></linearGradient><filter id="oxyShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f766e" flood-opacity=".18"/></filter></defs>';
+  out+='<g font-family="system-ui" font-size="11" fill="#91a0b3">';
+  grid.forEach(v=>{const y=Y(v);out+='<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="currentColor" opacity=".16" stroke-dasharray="3 5"/><text x="'+(L-9)+'" y="'+(y+4)+'" text-anchor="end">'+v.toFixed(2)+'</text>';});
+  out+='<text x="'+L+'" y="'+(H-12)+'">'+esc(fmtT(pts[0].t))+'</text><text x="'+(W-R)+'" y="'+(H-12)+'" text-anchor="end">'+esc(fmtT(pts[pts.length-1].t))+'</text>';
+  out+='<text x="'+(W-R)+'" y="13" text-anchor="end">'+pts.length+' filtered samples · '+unit+'</text></g>';
+  out+='<path d="'+area+'" fill="url(#oxyArea)"/><path d="'+line+'" fill="none" stroke="#0d9488" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#oxyShadow)"/>';
+  const last=pts[pts.length-1];
+  out+='<circle cx="'+X(pts.length-1)+'" cy="'+Y(Number(last.value))+'" r="5" fill="#0d9488" stroke="white" stroke-width="2"><title>Latest: '+Number(last.value).toFixed(2)+' '+unit+' · '+esc(fmtT(last.t))+'</title></circle>';
+  if(pts.length<=35) out+=pts.map((p,i)=>'<circle cx="'+X(i)+'" cy="'+Y(Number(p.value))+'" r="2.5" fill="#0d9488" opacity=".65"><title>'+Number(p.value).toFixed(2)+' '+unit+' · '+esc(fmtT(p.t))+'</title></circle>').join('');
+  svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.innerHTML=out;
 }
 async function fetchChartPts(){
   if(!chart.id) return;
-  const id = chart.id;
+  const id=chart.id;
   try{
-    const r = await fetch('/api/sensors?id=' + encodeURIComponent(id)); const j = await r.json();
-    if(r.ok && chart.id === id) chart.pts = j.readings.slice().reverse();
+    const r=await fetch('/api/sensors?id='+encodeURIComponent(id)), j=await r.json();
+    if(r.ok && chart.id===id) chart.pts=(j.readings||[]).slice().reverse();
   }catch(e){}
 }
-async function openChart(id, scroll){
-  chart.id = id; chart.pts = [];
-  drawChart(); renderRows();
-  await fetchChartPts();
-  drawChart();
-  if(scroll) $('chartCard').scrollIntoView({behavior:'smooth', block:'center'});
+async function openChart(id,scroll){
+  chart.id=id;chart.pts=[];drawChart();renderRows();await fetchChartPts();drawChart();
+  if(scroll)$('chartCard').scrollIntoView({behavior:'smooth',block:'center'});
 }
 
 /* ---------- summary table ---------- */
