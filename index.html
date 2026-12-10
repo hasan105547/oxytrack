@@ -384,7 +384,7 @@ function renderRows(){
   [...sel].forEach((id) => { if(!have.has(id)) sel.delete(id); });
   visibleIds = list.map((r) => r.id);
   $('sRows').innerHTML = list.length ? list.map((r) =>
-    '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td><input type="checkbox" data-sel="' + esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td>' + esc(r.location) + '</td><td><b>' + esc(r.deviceName ? r.deviceName + ' (' + r.sensor + ')' : r.sensor) + '</b></td>'
+    '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td><input type="checkbox" data-sel="' + esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td>' + esc(r.location) + '</td><td><b>' + esc(r.sensor) + '</b></td>'
     + '<td class="num">' + f2(r.min, r.unit) + '</td><td class="num">' + f2(r.max, r.unit) + '</td><td class="num">' + f2(r.avg, r.unit) + '</td>'
     + '<td class="num">' + (r.humidity == null ? '—' : Number(r.humidity).toFixed(1) + '%') + '</td><td class="num">' + r.samples + '</td>'
     + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span></td>'
