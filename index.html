@@ -76,7 +76,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 
       <details open><summary>ESP8266 Wi-Fi Control</summary>
         <div class="fields" style="margin-top:10px">
-          <div><label>Device / Sensor Name</label><input id="deviceName" value="MQ-135" maxlength="40"></div>
+          <div><label>Select sensor for ESP8266</label><select id="deviceSensor"><option value="MQ-135">MQ-135</option><option value="MQ-5">MQ-5</option><option value="MQ-7">MQ-7</option><option value="MQ-8">MQ-8 (Hydrogen-sensitive)</option><option value="MH-Z19B">MH-Z19B (CO₂)</option><option value="DHT11">DHT11 (Temperature & Humidity)</option></select></div><div><label>Device / Sensor Name</label><input id="deviceName" value="MQ-135" maxlength="40"></div>
           <div><label>Location</label><input id="deviceLoc" value="Lab Room 2" maxlength="80"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button id="deviceStart">▶ Start device</button>
@@ -424,6 +424,7 @@ async function deviceControl(payload){
   const r = await fetch('/api/sensors', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'device-control', ...payload})});
   const j = await r.json();
   if(!r.ok) throw new Error(j.error || 'Control update failed');
+  $('deviceSensor').value = j.device.sensor || 'MQ-135';
   $('deviceName').value = j.device.name;
   $('deviceLoc').value = j.device.location;
   $('deviceStatus').textContent = 'Device ' + (j.device.enabled ? 'STARTED' : 'STOPPED') + ' · ' + j.device.name + ' · ' + j.device.location;
@@ -435,6 +436,7 @@ async function loadDeviceControl(){
     const r = await fetch('/api/sensors?action=device-config');
     const j = await r.json();
     if(!r.ok) throw new Error(j.error || 'Could not load device settings');
+    $('deviceSensor').value = j.sensor || 'MQ-135';
     $('deviceName').value = j.name || 'MQ-135';
     $('deviceLoc').value = j.location || 'Lab Room 2';
     $('deviceStatus').textContent = 'Device ' + (j.enabled ? 'STARTED' : 'STOPPED') + ' · ' + $('deviceName').value + ' · ' + $('deviceLoc').value;
@@ -447,15 +449,15 @@ async function loadDeviceControl(){
   }catch(e){ $('deviceStatus').textContent = 'Control load failed: ' + e.message; }
 }
 $('deviceSave').onclick = async () => {
-  try{ await deviceControl({name:$('deviceName').value, location:$('deviceLoc').value}); $('deviceStatus').textContent += ' · Name/location saved'; }
+  try{ await deviceControl({sensor:$('deviceSensor').value, name:$('deviceName').value, location:$('deviceLoc').value}); $('deviceStatus').textContent += ' · Name/location saved'; }
   catch(e){ $('deviceStatus').textContent = 'Save failed: ' + e.message; }
 };
 $('deviceStart').onclick = async () => {
-  try{ await deviceControl({enabled:true, name:$('deviceName').value, location:$('deviceLoc').value}); }
+  try{ await deviceControl({enabled:true, sensor:$('deviceSensor').value, name:$('deviceName').value, location:$('deviceLoc').value}); }
   catch(e){ $('deviceStatus').textContent = 'Start failed: ' + e.message; }
 };
 $('deviceStop').onclick = async () => {
-  try{ await deviceControl({enabled:false, name:$('deviceName').value, location:$('deviceLoc').value}); }
+  try{ await deviceControl({enabled:false, sensor:$('deviceSensor').value, name:$('deviceName').value, location:$('deviceLoc').value}); }
   catch(e){ $('deviceStatus').textContent = 'Stop failed: ' + e.message; }
 };
 $('setBaseline').onclick = async () => {
