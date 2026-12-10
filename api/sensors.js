@@ -11,10 +11,10 @@ const P = 'oxytrack:';
 const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors', DEVICE = P + 'device_control';
 
 const CATALOG = [
-  { id: 'MQ-135', label: 'MQ-135 (raw analog reading; not gas-specific ppm)', unit: 'ADC' },
-  { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas)', unit: 'ppm' },
-  { id: 'MQ-7', label: 'MQ-7 (Carbon Monoxide)', unit: 'ppm' },
-  { id: 'MQ-8', label: 'MQ-8 (Hydrogen H₂ response; raw ADC, not calibrated ppm)', unit: 'ADC' },
+  { id: 'MQ-135', label: 'MQ-135 (relative sensor response)', unit: 'ADC' },
+  { id: 'MQ-5', label: 'MQ-5 (relative LPG / Natural Gas response)', unit: 'ADC' },
+  { id: 'MQ-7', label: 'MQ-7 (relative CO-sensitive response)', unit: 'ADC' },
+  { id: 'MQ-8', label: 'MQ-8 (relative Hydrogen-sensitive response)', unit: 'ADC' },
   { id: 'MH-Z19B', label: 'MH-Z19B (NDIR CO₂)', unit: 'ppm' },
   { id: 'DHT11', label: 'DHT11 (Temperature & Humidity)', unit: '°C' },
 ];
@@ -29,21 +29,32 @@ const LIMITS = {
 };
 const LAST = { 'MQ-135': 'Hazardous', 'MQ-5': 'Hazardous', 'MQ-7': 'Hazardous', 'MH-Z19B': 'Hazardous', 'DHT11': 'Hot' };
 
-// Presentation-only linear scaling for legacy uncalibrated MQ ADC readings.
-// Stored source values remain raw ADC. This is NOT a physical gas-ppm calibration.
+// Fixed 10-bit ADC display scale for MQ modules. This is a normalized
+// sensor-response percentage, NOT gas concentration or a safety measurement.
+const MQ_SENSORS = new Set(['MQ-135', 'MQ-5', 'MQ-7', 'MQ-8']);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
+const responseStatus = (pct) => {
+  if (pct < 25) return 'Low response';
+  if (pct < 50) return 'Average response';
+  if (pct < 75) return 'Elevated response';
+  return 'High response';
+};
 function displayReading(rd) {
   if (!rd) return rd;
-  if ((rd.sensor === 'MQ-135' || rd.sensor === 'MQ-8') && String(rd.unit).toUpperCase() === 'ADC') {
-    return { ...rd, rawADC: Number(rd.value), value: Number(rd.value) * (1000 / 1023), unit: 'Estimated PPM*' };
+  if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
+    const pct = responsePercent(rd.value);
+    return { ...rd, rawADC: Number(rd.value), value: pct, unit: 'Response %', status: responseStatus(pct) };
   }
   return rd;
 }
 function displayRow(row) {
   if (!row) return row;
-  if ((row.sensor === 'MQ-135' || row.sensor === 'MQ-8') && String(row.unit).toUpperCase() === 'ADC') {
-    const scale = v => v == null ? null : Number(v) * (1000 / 1023);
+  if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
+    const scale = v => v == null ? null : responsePercent(v);
     return { ...row, rawMin: row.min, rawMax: row.max, rawAvg: row.avg,
-      min: scale(row.min), max: scale(row.max), avg: scale(row.avg), unit: 'Estimated PPM*' };
+      min: scale(row.min), max: scale(row.max), avg: scale(row.avg), unit: 'Response %',
+      status: responseStatus(scale(row.avg ?? 0)) };
   }
   return row;
 }
@@ -65,18 +76,9 @@ function iqrFilter(readings) {
 }
 
 const statusFor = (sensor, v, airBaseline) => {
-  // MQ-8 readings are raw ADC until gas-specific calibration is performed.
-  if (sensor === 'MQ-8') return 'Uncalibrated';
-  if (sensor === 'MQ-135') {
-    if (!(Number(airBaseline) > 0)) return 'Baseline needed';
-    const ratio = Number(v) / Number(airBaseline);
-    if (ratio <= 1.15) return 'Healthy';
-    if (ratio <= 1.35) return 'Moderate';
-    if (ratio <= 1.75) return 'Unhealthy';
-    return 'Very Unhealthy';
-  }
-  for (const [m, s] of LIMITS[sensor]) if (v <= m) return s;
-  return LAST[sensor];
+  if (MQ_SENSORS.has(sensor)) return responseStatus(responsePercent(v));
+  for (const [m, s] of (LIMITS[sensor] || [])) if (v <= m) return s;
+  return LAST[sensor] || 'Unknown';
 };
 
 const keyOf = (loc, sensor) => String(loc).trim().toLowerCase() + '|' + sensor;
