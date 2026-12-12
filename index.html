@@ -388,7 +388,7 @@ function renderRows(){
     '<tr' + (r.id === chart.id ? ' class="sel"' : '') + '><td><input type="checkbox" data-sel="' + esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td>' + esc(r.location) + '</td><td><b>' + esc(r.sensor) + '</b></td>'
     + '<td class="num">' + f2(r.min, r.unit) + '</td><td class="num">' + f2(r.max, r.unit) + '</td><td class="num">' + f2(r.avg, r.unit) + '</td>'
     + '<td class="num">' + (r.humidity == null ? '—' : Number(r.humidity).toFixed(1) + '%') + '</td><td class="num">' + r.samples + '</td>'
-    + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span></td>'
+    + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span>' + (r.sensor === 'DHT11' && r.humidityStatus ? '<div class="msg">Humidity: ' + esc(r.humidityStatus) + '</div>' : '') + '</td>'
     + '<td style="white-space:nowrap"><button class="ghost" data-view="' + esc(r.id) + '" style="padding:3px 9px" title="Diagram dekho">📈</button> '
     + '<button class="ghost" data-del="' + esc(r.id) + '" style="padding:3px 9px" title="Muchhe felo">✕</button></td></tr>'
   ).join('') : '<tr><td colspan="12" class="msg">Kichu paoa jay nai.</td></tr>';
@@ -601,11 +601,11 @@ $('analysisFinish').onclick = () => {
     return;
   }
   const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
-  const status = mq135Status(avg, analysisBaseline);
+  const avgEstimatedPpm = avg * 30;
+  const status = responseBand(avgEstimatedPpm, 'MQ-135');
   const color = SC[status] || '#64748b';
   const lo = Math.min(...vals), hi = Math.max(...vals);
-  const avgEstimate = hi <= lo ? 0.5 : 0.4 + ((avg - lo) / (hi - lo)) * 0.2;
-  $('analysisFinal').innerHTML = '<strong style="color:' + color + '">' + esc(status) + '</strong><div class="msg">Final result from ' + vals.length + ' sample(s) · Average Estimated PPM: ' + avgEstimate.toFixed(3) + ' · ADC reference (not a gas calibration): ' + (analysisBaseline ? analysisBaseline.toFixed(1) + '% response' : 'not set') + '</div>';
+  $('analysisFinal').innerHTML = '<strong style="color:' + color + '">' + esc(status) + '</strong><div class="msg">Final result from ' + vals.length + ' sample(s) · Average Estimated PPM display index: ' + avgEstimatedPpm.toFixed(1) + ' · Not calibrated gas concentration or official AQI.</div>';
 };
 setInterval(pollAnalysis, 2000);
 
