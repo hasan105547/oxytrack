@@ -213,7 +213,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'
 const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#15803d',Normal:'#15803d',Low:'#16a34a','Low Response':'#16a34a',Comfortable:'#16a34a',Cool:'#2563eb',Moderate:'#a16207','Moderate Response':'#a16207',Caution:'#a16207',High:'#ea580c','High Response':'#ea580c','Very High':'#dc2626','Very High Response':'#dc2626',Poor:'#c2410c',Warm:'#c2410c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d','Extremely Unhealthy':'#450a0a','Extremely High':'#7f1d1d','Extremely High Response':'#7f1d1d','Very Poor':'#7f1d1d','High Hydrogen Response':'#dc2626',Hazardous:'#7f1d1d'};
 const SENSORS = [
   {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
-  {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
+  {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'Experimental IQI score (0–100)'}
   {id:'MQ-7', label:'MQ-7 (CO-sensitive)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
   {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
   {id:'MH-Z19B', label:'MH-Z19B (NDIR CO₂)', unit:'ppm', preheat:180, measures:'CO₂ (NDIR)'},
@@ -245,12 +245,15 @@ $('sensor').onchange = onSensor; onSensor();
 function showResult(rd, text){
   const isMq = rd && ['MQ-135','MQ-5','MQ-7','MQ-8'].includes(rd.sensor);
   const isMq135 = rd && rd.sensor === 'MQ-135';
-  const alreadyScore = isMq135 && rd.unit === 'Experimental AQI Score';
-  const displayValue = rd ? (isMq135 ? (alreadyScore ? Number(rd.value) : Math.max(0, Math.min(1023, Number(rd.value))) * 500 / 1023) : (isMq && rd.unit !== 'Estimated PPM' ? Math.max(0, Math.min(1023, Number(rd.value))) * 3000 / 1023 : Number(rd.value))) : null;
-  const displayUnit = isMq135 ? 'Experimental AQI Score' : (isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : ''));
-  const status = isMq135 ? responseBand(displayValue, 'MQ-135') : (isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : ''));
+  const isMq5 = rd && rd.sensor === 'MQ-5';
+  const raw = rd ? Math.max(0, Math.min(1023, Number(rd.value))) : 0;
+  const displayValue = rd ? (isMq135 ? (rd.unit === 'Experimental AQI Score' ? Number(rd.value) : raw * 500 / 1023)
+    : isMq5 ? (rd.unit === 'Experimental IQI Score' ? Number(rd.value) : 100 - raw * 100 / 1023)
+    : (isMq && rd.unit !== 'Estimated PPM' ? raw * 3000 / 1023 : Number(rd.value))) : null;
+  const displayUnit = isMq135 ? 'Experimental AQI Score' : (isMq5 ? 'Experimental IQI Score' : (isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '')));
+  const status = isMq135 || isMq5 ? responseBand(displayValue, rd.sensor) : (isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : ''));
   $('rVal').textContent = rd ? displayValue.toFixed(2) + ' ' + displayUnit : '--';
-  const label = isMq135 ? 'Experimental AQI-style score · ' : (isMq ? 'Experimental Estimated PPM display · ' : '');
+  const label = isMq135 ? 'Experimental AQI-style score · ' : (isMq5 ? 'Experimental MQ-5 IQI · ' : (isMq ? 'Experimental Estimated PPM display · ' : ''));
   $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '% RH (' + (Number(rd.humidity) < 30 ? 'Low' : Number(rd.humidity) <= 60 ? 'Comfortable' : Number(rd.humidity) <= 70 ? 'Moderate' : 'High') + ')' : '') : 'Kono reading nai');
   $('result').style.background = status ? (SC[status] || '#64748b') : '#64748b';
 }
@@ -263,7 +266,7 @@ function adcResponsePercent(adc){
 function responseBand(displayValue, sensor){
   const p = Math.max(0, Number(displayValue) || 0);
   if(sensor === 'MQ-135') return p <= 50 ? 'Good' : p <= 100 ? 'Moderate' : p <= 150 ? 'Caution' : p <= 200 ? 'Unhealthy' : p <= 300 ? 'Very Unhealthy' : 'Extremely Unhealthy';
-  if(sensor === 'MQ-5') return p <= 200 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
+  if(sensor === 'MQ-5') return p >= 80 ? 'Good' : p >= 60 ? 'Moderate' : p >= 40 ? 'Poor' : p >= 20 ? 'Very Poor' : 'Critical';
   if(sensor === 'MQ-7') return p <= 9 ? 'Low' : p <= 35 ? 'Moderate' : p <= 100 ? 'High' : p <= 200 ? 'Very High' : 'Extremely High';
   if(sensor === 'MQ-8') return p <= 100 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
   return 'Unknown';
