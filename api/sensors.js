@@ -21,10 +21,10 @@ const CATALOG = [
 
 // Status limits: [maxValue, status]. Value ei maan er moddhe hole oi status. Shob peri gele LAST.
 const LIMITS = {
-  'MH-Z19B': [[1000, 'Good'], [1500, 'Moderate'], [2500, 'Poor']],
+  'MH-Z19B': [[600, 'Good'], [1000, 'Normal'], [1500, 'Moderate'], [2000, 'Poor'], [5000, 'Very Poor']],
   'DHT11': [[18, 'Cool'], [26, 'Comfortable'], [32, 'Warm']],
 };
-const LAST = { 'MH-Z19B': 'Unhealthy', 'DHT11': 'Hot' };
+const LAST = { 'MH-Z19B': 'Very Poor', 'DHT11': 'Hot' };
 
 // Restore the earlier linear ADC-to-Estimated-PPM display scale.
 // This is a display estimate (0..1000), NOT calibrated gas concentration.
@@ -33,11 +33,12 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
 // These are experimental relative-response bands based on normalized ADC,
 // not calibrated gas concentrations or verified environmental safety levels.
-const responseStatus = (sensor, pct) => {
-  const p = clamp(Number(pct), 0, 100);
-  if (sensor === 'MQ-135') return p <= 20 ? 'Excellent' : p <= 40 ? 'Good' : p <= 60 ? 'Moderate' : p <= 80 ? 'Poor' : 'Unhealthy';
-  if (sensor === 'MQ-5' || sensor === 'MQ-7') return p <= 25 ? 'Good' : p <= 50 ? 'Moderate' : p <= 75 ? 'Poor' : 'Unhealthy';
-  if (sensor === 'MQ-8') return p <= 25 ? 'Low' : p <= 50 ? 'Moderate' : p <= 75 ? 'Elevated' : 'High Hydrogen Response';
+const responseStatus = (sensor, estimated) => {
+  const p = Math.max(0, Number(estimated) || 0);
+  if (sensor === 'MQ-135') return p <= 50 ? 'Good' : p <= 100 ? 'Moderate' : p <= 150 ? 'Caution' : p <= 200 ? 'Unhealthy' : p <= 300 ? 'Very Unhealthy' : 'Extremely Unhealthy';
+  if (sensor === 'MQ-5') return p <= 200 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
+  if (sensor === 'MQ-7') return p <= 9 ? 'Low' : p <= 35 ? 'Moderate' : p <= 100 ? 'High' : p <= 200 ? 'Very High' : 'Extremely High';
+  if (sensor === 'MQ-8') return p <= 100 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
   return 'Unknown';
 };
 const estimatedPpm = (value) => {
@@ -51,7 +52,7 @@ function displayReading(rd, range) {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
     return { ...rd, value: estimatedPpm(raw, range && range.min, range && range.max),
-      responsePercent: pct, status: responseStatus(rd.sensor, pct), unit: 'Estimated PPM' };
+      responsePercent: pct, status: responseStatus(rd.sensor, estimatedPpm(raw)), unit: 'Estimated PPM' };
   }
   return rd;
 }
@@ -65,7 +66,7 @@ function displayRow(row) {
       max: row.max == null ? null : estimatedPpm(row.max, min, max),
       avg: row.avg == null ? null : estimatedPpm(row.avg, min, max),
       unit: 'Estimated PPM',
-      status: responseStatus(row.sensor, avgResponsePercent ?? 0) };
+      status: responseStatus(row.sensor, estimatedPpm(row.avg ?? 0)) };
   }
   return row;
 }
@@ -85,7 +86,7 @@ function iqrFilter(readings) {
 }
 
 const statusFor = (sensor, v, airBaseline) => {
-  if (MQ_SENSORS.has(sensor)) return responseStatus(sensor, responsePercent(v));
+  if (MQ_SENSORS.has(sensor)) return responseStatus(sensor, estimatedPpm(v));
   for (const [m, s] of (LIMITS[sensor] || [])) if (v <= m) return s;
   return LAST[sensor] || 'Unknown';
 };
