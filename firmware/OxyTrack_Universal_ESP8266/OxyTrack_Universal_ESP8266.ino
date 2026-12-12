@@ -5,7 +5,7 @@
 
   Website sensor selection:
   MQ-135 / MQ-5 / MQ-7 / MQ-8 -> A0 raw ADC
-  DHT11 -> GPIO4 (D2), temperature + humidity
+  DHT11 -> GPIO2 (D4), temperature + humidity
   MH-Z19B -> GPIO14 (D5) RX, GPIO12 (D6) TX
 
   Libraries: DHT sensor library by Adafruit; Adafruit Unified Sensor.
@@ -18,7 +18,7 @@
 #include <SoftwareSerial.h>
 #include <DHT.h>
 
-#define DHT_PIN 4
+#define DHT_PIN 2
 #define DHT_TYPE DHT11
 #define MHZ_RX_PIN 14
 #define MHZ_TX_PIN 12
@@ -206,12 +206,28 @@ void sendSelectedSensorReading() {
   }
 
   if (sensorName == "DHT11") {
-    float temperature = dht.readTemperature();
+    // DHT11 needs a slow sampling interval. Read humidity and temperature
+    // in one transaction; retry once after the library's 2-second cache window.
     float humidity = dht.readHumidity();
+    float temperature = dht.readTemperature();
+
     if (isnan(temperature) || isnan(humidity)) {
-      Serial.println(F("DHT11 read FAILED; no data sent"));
+      Serial.println(F("DHT11 first read failed; retrying after 2.1 seconds"));
+      delay(2100);
+      yield();
+      humidity = dht.readHumidity();
+      temperature = dht.readTemperature();
+    }
+
+    if (isnan(temperature) || isnan(humidity)) {
+      Serial.print(F("DHT11 FAILED | temperature NaN: "));
+      Serial.print(isnan(temperature) ? F("YES") : F("NO"));
+      Serial.print(F(" | humidity NaN: "));
+      Serial.println(isnan(humidity) ? F("YES") : F("NO"));
+      Serial.println(F("No DHT11 data sent"));
       return;
     }
+
     Serial.print(F("DHT11 temperature: "));
     Serial.print(temperature, 1);
     Serial.print(F(" C | humidity: "));
