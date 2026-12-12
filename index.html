@@ -78,6 +78,17 @@ button.ghost{box-shadow:none}
 
 /* Professional sensor status and score guide */
 .status-guide{margin-top:18px}
+.status-guide-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer;color:var(--text);font-size:inherit;margin:0;padding:0}
+.status-guide-toggle::-webkit-details-marker{display:none}
+.status-guide-toggle::after{content:"＋";font-size:20px;font-weight:700;color:var(--accent);margin-left:auto}
+.status-guide[open]>.status-guide-toggle::after{content:"−"}
+.status-guide-toggle h2{margin:0!important;font-size:18px;color:#17384e}
+.status-guide[open]{padding-bottom:16px}
+.status-guide .guide-grid{gap:10px;margin-top:14px}
+.status-guide .guide-panel{padding:11px}
+.status-guide .guide-list{gap:5px}
+.status-guide .guide-item{padding:5px 8px;font-size:11px}
+.status-guide .guide-footnote{padding:9px 11px;font-size:11px}
 .status-guide-intro{color:var(--muted);font-size:13px;line-height:1.6;margin:-3px 0 16px}
 .guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .guide-panel{border:1px solid var(--border);border-radius:14px;padding:15px;background:rgba(255,255,255,.48);min-width:0}
@@ -99,8 +110,8 @@ button.ghost{box-shadow:none}
 <body>
 <main>
   <header style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:8px"><h1>🌿 OxyTrack</h1><span style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#39758b">SMART SENSOR DASHBOARD</span></header>
-  <div class="sub">Location select koro, connected sensor choose koro, tarpor Start chapo.</div>
-  <div class="warn" id="warn">Database connect kora nai – data temporary.</div>
+  <div class="sub">Select a location and sensor, then press Start.</div>
+  <div class="warn" id="warn">Database is not connected — data is temporary.</div>
 
   <div class="grid">
     <div class="card">
@@ -150,7 +161,7 @@ button.ghost{box-shadow:none}
 
     <div class="card" id="chartCard">
       <h2>Latest reading</h2>
-      <div class="aqi" id="result" style="background:#64748b"><b id="rVal">--</b><span id="rCat">Kono reading nai</span></div>
+      <div class="aqi" id="result" style="background:#64748b"><b id="rVal">--</b><span id="rCat">No reading available</span></div>
       <h2 style="margin-top:18px" id="chartTitle">Sensor trend</h2><div class="msg">IQR-filtered trend chart · Hover points for sample details</div>
       <svg id="chart" viewBox="0 0 400 150" width="100%" style="display:block"></svg>
     </div>
@@ -159,115 +170,115 @@ button.ghost{box-shadow:none}
 
   <section class="card status-guide" id="statusGuide" aria-labelledby="statusGuideTitle">
     <h2 id="statusGuideTitle">📘 Status &amp; Score Guide</h2>
-    <p class="status-guide-intro">OxyTrack-এ ব্যবহৃত sensor status ও score-এর অর্থ এখানে একসাথে দেওয়া হলো। প্রতিটি sensor-এর scale আলাদা—এক sensor-এর score বা status অন্য sensor-এর সঙ্গে সরাসরি তুলনা করা যাবে না।</p>
+    <p class="status-guide-intro">This guide explains the sensor statuses and scores used in OxyTrack. Each sensor uses a different scale, so scores and statuses should not be compared directly across sensors.</p>
     <div class="guide-grid">
       <article class="guide-panel">
         <h3>MQ-5 · MQ-7 · MQ-8</h3>
-        <p class="guide-desc">Experimental IQI Score · 0–100. বেশি score মানে এই experimental scale-এ তুলনামূলক কম ADC response.</p>
+        <p class="guide-desc">Experimental Response Score · 0–100. A higher score indicates a relatively lower ADC response on this experimental scale.</p>
         <div class="guide-list">
-          <div class="guide-item"><span class="status-pill st-good">80–100 · Good</span><span>তুলনামূলক কম sensor response</span></div>
-          <div class="guide-item"><span class="status-pill st-mid">60–79 · Moderate</span><span>মাঝারি response</span></div>
-          <div class="guide-item"><span class="status-pill st-caution">40–59 · Poor</span><span>বেশি response</span></div>
-          <div class="guide-item"><span class="status-pill st-bad">20–39 · Very Poor</span><span>অনেক বেশি response</span></div>
-          <div class="guide-item"><span class="status-pill st-critical">0–19 · Critical</span><span>সর্বোচ্চ response band</span></div>
+          <div class="guide-item"><span class="status-pill st-good">80–100 · Good</span><span>Relatively low sensor response</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">60–79 · Moderate</span><span>Moderate response</span></div>
+          <div class="guide-item"><span class="status-pill st-caution">40–59 · Poor</span><span>Elevated response</span></div>
+          <div class="guide-item"><span class="status-pill st-bad">20–39 · Very Poor</span><span>অনেক Elevated response</span></div>
+          <div class="guide-item"><span class="status-pill st-critical">0–19 · Critical</span><span>Highest response band</span></div>
         </div>
       </article>
       <article class="guide-panel">
         <h3>MQ-135</h3>
-        <p class="guide-desc">Experimental AQI-style Score · 0–500. এটি raw ADC-এর proportional score, official AQI নয়.</p>
+        <p class="guide-desc">Experimental ADC-based score · 0–500. This is not an official AQI.</p>
         <div class="guide-list">
-          <div class="guide-item"><span class="status-pill st-good">0–50 · Good</span><span>কম score band</span></div>
-          <div class="guide-item"><span class="status-pill st-mid">51–100 · Moderate</span><span>মাঝারি score band</span></div>
-          <div class="guide-item"><span class="status-pill st-caution">101–150 · Caution</span><span>সতর্কতার band</span></div>
-          <div class="guide-item"><span class="status-pill st-bad">151–200 · Unhealthy</span><span>উচ্চ score band</span></div>
-          <div class="guide-item"><span class="status-pill st-critical">201–300 · Very Unhealthy</span><span>খুব উচ্চ score band</span></div>
+          <div class="guide-item"><span class="status-pill st-good">0–50 · Good</span><span>Low score band</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">51–100 · Moderate</span><span>Moderate score band</span></div>
+          <div class="guide-item"><span class="status-pill st-caution">101–150 · Caution</span><span>Caution band</span></div>
+          <div class="guide-item"><span class="status-pill st-bad">151–200 · Unhealthy</span><span>High score band</span></div>
+          <div class="guide-item"><span class="status-pill st-critical">201–300 · Very Unhealthy</span><span>খুব High score band</span></div>
           <div class="guide-item"><span class="status-pill st-critical">301–500 · Extremely Unhealthy</span><span>সর্বোচ্চ score band</span></div>
         </div>
       </article>
       <article class="guide-panel">
         <h3>MH-Z19B · CO₂</h3>
-        <p class="guide-desc">NDIR sensor reading · ppm. নিচেরগুলো OxyTrack-এর configured display bands.</p>
+        <p class="guide-desc">NDIR sensor reading · ppm. The ranges below are OxyTrack display bands.</p>
         <div class="guide-list">
-          <div class="guide-item"><span class="status-pill st-good">0–600 · Good</span><span>কম CO₂ reading</span></div>
-          <div class="guide-item"><span class="status-pill st-info">601–1000 · Normal</span><span>স্বাভাবিক display band</span></div>
-          <div class="guide-item"><span class="status-pill st-mid">1001–1500 · Moderate</span><span>মাঝারি band</span></div>
-          <div class="guide-item"><span class="status-pill st-caution">1501–2000 · Poor</span><span>উচ্চ band</span></div>
-          <div class="guide-item"><span class="status-pill st-bad">2001–5000+ · Very Poor</span><span>খুব উচ্চ band</span></div>
+          <div class="guide-item"><span class="status-pill st-good">0–600 · Good</span><span>Low CO₂ reading</span></div>
+          <div class="guide-item"><span class="status-pill st-info">601–1000 · Normal</span><span>Normal display band</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">1001–1500 · Moderate</span><span>Moderate band</span></div>
+          <div class="guide-item"><span class="status-pill st-caution">1501–2000 · Poor</span><span>High band</span></div>
+          <div class="guide-item"><span class="status-pill st-bad">2001–5000+ · Very Poor</span><span>খুব High band</span></div>
         </div>
       </article>
       <article class="guide-panel">
         <h3>DHT11 · Temperature</h3>
-        <p class="guide-desc">Temperature status · °C. এটি শুধু temperature category.</p>
+        <p class="guide-desc">Temperature status · °C.</p>
         <div class="guide-list">
-          <div class="guide-item"><span class="status-pill st-info">Below 18°C · Cool</span><span>ঠান্ডা</span></div>
-          <div class="guide-item"><span class="status-pill st-good">18–26°C · Comfortable</span><span>আরামদায়ক temperature band</span></div>
-          <div class="guide-item"><span class="status-pill st-mid">Above 26–32°C · Warm</span><span>উষ্ণ</span></div>
-          <div class="guide-item"><span class="status-pill st-bad">Above 32°C · Hot</span><span>গরম</span></div>
+          <div class="guide-item"><span class="status-pill st-info">Below 18°C · Cool</span><span>Cool</span></div>
+          <div class="guide-item"><span class="status-pill st-good">18–26°C · Comfortable</span><span>Comfortable temperature range</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">Above 26–32°C · Warm</span><span>Warm</span></div>
+          <div class="guide-item"><span class="status-pill st-bad">Above 32°C · Hot</span><span>Hot</span></div>
         </div>
       </article>
       <article class="guide-panel">
         <h3>DHT11 · Humidity</h3>
-        <p class="guide-desc">Relative Humidity status · %RH. Temperature থেকে আলাদা category.</p>
+        <p class="guide-desc">Relative humidity status · %RH. This is separate from temperature.</p>
         <div class="guide-list">
-          <div class="guide-item"><span class="status-pill st-info">Below 30% · Low</span><span>কম humidity</span></div>
-          <div class="guide-item"><span class="status-pill st-good">30–60% · Comfortable</span><span>আরামদায়ক humidity band</span></div>
+          <div class="guide-item"><span class="status-pill st-info">Below 30% · Low</span><span>Low humidity</span></div>
+          <div class="guide-item"><span class="status-pill st-good">30–60% · Comfortable</span><span>Comfortable humidity range</span></div>
           <div class="guide-item"><span class="status-pill st-mid">Above 60–70% · Moderate</span><span>মাঝারি humidity</span></div>
-          <div class="guide-item"><span class="status-pill st-caution">Above 70% · High</span><span>বেশি humidity</span></div>
+          <div class="guide-item"><span class="status-pill st-caution">Above 70% · High</span><span>High humidity</span></div>
         </div>
       </article>
       <article class="guide-panel">
         <h3>Baseline &amp; Reading States</h3>
-        <p class="guide-desc">কিছু status score category নয়; এগুলো setup বা reading-এর অবস্থা বোঝায়.</p>
+        <p class="guide-desc">Some labels describe setup or reading states rather than score categories.</p>
         <div class="guide-list">
-          <div class="guide-item"><span class="status-pill st-neutral">Baseline needed</span><span>প্রয়োজনীয় reference/baseline এখনো সেট করা হয়নি</span></div>
-          <div class="guide-item"><span class="status-pill st-neutral">Unknown</span><span>status নির্ধারণের মতো পরিচিত rule নেই</span></div>
-          <div class="guide-item"><span class="status-pill st-neutral">No reading</span><span>এখনো sensor reading পাওয়া যায়নি</span></div>
+          <div class="guide-item"><span class="status-pill st-neutral">Baseline needed</span><span>The required reference or baseline has not been set.</span></div>
+          <div class="guide-item"><span class="status-pill st-neutral">Unknown</span><span>No matching status rule is available.</span></div>
+          <div class="guide-item"><span class="status-pill st-neutral">No reading</span><span>No sensor reading has been received yet.</span></div>
         </div>
       </article>
     </div>
     <details class="guide-legacy">
-      <summary>পুরোনো / অতিরিক্ত রেকর্ডে দেখা যেতে পারে এমন Status</summary>
-      <p class="guide-desc">আগের test data বা পুরোনো record-এ নিচের label-গুলো থাকতে পারে। এগুলো বর্তমান sensor-specific scale-এর বিকল্প নয়.</p>
+      <summary>Legacy and Additional Status Labels</summary>
+      <p class="guide-desc">These labels may appear in older test data or records. They do not replace the current sensor-specific scales.</p>
       <div class="guide-list">
-        <div class="guide-item"><span class="status-pill st-good">Healthy / Excellent</span><span>পুরোনো record-এ ভালো condition বোঝাতে ব্যবহৃত label</span></div>
-        <div class="guide-item"><span class="status-pill st-good">Safe / Low / Low Response</span><span>পুরোনো test বা response label; calibrated safety verdict নয়</span></div>
-        <div class="guide-item"><span class="status-pill st-mid">Moderate Response / Caution</span><span>মাঝারি বা সতর্কতার response label</span></div>
-        <div class="guide-item"><span class="status-pill st-caution">High / High Response / Very High</span><span>উচ্চ response বোঝাতে ব্যবহৃত label</span></div>
-        <div class="guide-item"><span class="status-pill st-bad">Very High Response / Poor</span><span>আরও বেশি response বোঝাতে ব্যবহৃত label</span></div>
-        <div class="guide-item"><span class="status-pill st-critical">Extremely High / Extremely High Response / Hazardous</span><span>পুরোনো বা experimental response label; official hazard classification নয়</span></div>
-        <div class="guide-item"><span class="status-pill st-bad">High Hydrogen Response</span><span>MQ-8-এর পুরোনো experimental response label</span></div>
+        <div class="guide-item"><span class="status-pill st-good">Healthy / Excellent</span><span>Legacy label for a good condition</span></div>
+        <div class="guide-item"><span class="status-pill st-good">Safe / Low / Low Response</span><span>Legacy test or response label; not a calibrated safety verdict</span></div>
+        <div class="guide-item"><span class="status-pill st-mid">Moderate Response / Caution</span><span>Moderate or caution response label</span></div>
+        <div class="guide-item"><span class="status-pill st-caution">High / High Response / Very High</span><span>Legacy label for a high response</span></div>
+        <div class="guide-item"><span class="status-pill st-bad">Very High Response / Poor</span><span>আরও Elevated response বোঝাতে ব্যবহৃত label</span></div>
+        <div class="guide-item"><span class="status-pill st-critical">Extremely High / Extremely High Response / Hazardous</span><span>Legacy or experimental response label; not an official hazard classification</span></div>
+        <div class="guide-item"><span class="status-pill st-bad">High Hydrogen Response</span><span>Legacy experimental response label for MQ-8</span></div>
       </div>
     </details>
-    <div class="guide-footnote"><b>গুরুত্বপূর্ণ:</b> MQ-5, MQ-7 ও MQ-8-এর IQI এবং MQ-135-এর AQI-style score পরীক্ষামূলক ADC-based index—official AQI/IQI, calibrated gas concentration বা safety certification নয়। MQ sensor-এর status দেখে কোনো জায়গাকে নিশ্চিতভাবে নিরাপদ বা বিপজ্জনক বলা যাবে না। MH-Z19B-এর CO₂ reading-ও শুধু CO₂ নির্দেশ করে, সব ধরনের air pollution নয়।</div>
+    <div class="guide-footnote"><b>Important:</b> MQ-5, MQ-7 ও MQ-8-এর IQI এবং MQ-135-এর AQI-style score পরীক্ষামূলক ADC-based index—official AQI/IQI, calibrated gas concentration বা safety certification নয়। MQ sensor-এর status দেখে কোনো জায়গাকে নিশ্চিতভাবে নিরাপদ বা বিপজ্জনক বলা যাবে না। MH-Z19B-এর CO₂ reading-ও শুধু CO₂ নির্দেশ করে, সব ধরনের air pollution নয়।</div>
   </section>
 
   <div class="card" style="display:none" id="mqStability">
     <h2>📈 MQ-135 Sensor Stability</h2>
-    <div class="msg">সর্বশেষ ২০টি MQ-135 reading থেকে ওঠানামা দেখায়। এটি শুধু sensor stability check—এটি AQI বা বাতাস নিরাপদ কি না তা নির্ধারণ করে না।</div>
+    <div class="msg">Shows variation across the latest 20 MQ-135 readings. This is a sensor stability check only; it does not determine AQI or air safety.</div>
     <div class="analysis-meta">
       <div><label>Readings checked</label><b id="stabilityCount">0</b></div>
       <div><label>Average response</label><b id="stabilityAverage">—</b></div>
       <div><label>Minimum / Maximum response</label><b id="stabilityRange">—</b></div>
       <div><label>Variation</label><b id="stabilityVariation">—</b></div>
     </div>
-    <div class="analysis-result" id="stabilityResult" aria-live="polite">MQ-135 reading-এর অপেক্ষায়…</div>
+    <div class="analysis-result" id="stabilityResult" aria-live="polite">Waiting for MQ-135 readings…</div>
   </div>
 
   <div class="card" style="display:none" id="mq135Metrics">
     <h2>🌫️ MQ-135 Experimental AQI Score</h2>
-    <div class="msg">ADC থেকে proportional 0–500 score; এটি official AQI নয়।</div>
+    <div class="msg">Proportional 0–500 score from ADC; not an official AQI.</div>
     <div class="analysis-meta">
       <div><label>Experimental AQI Score</label><b id="mqRawAdc">—</b></div>
       <div><label>ADC Response</label><b id="mqGasResponse">—</b></div>
       <div><label>Score Range (0–500)</label><b id="mqAirScore">—</b></div>
       <div><label>Calibration status</label><b id="mqAirStatus">Waiting for reading</b></div>
     </div>
-    <div class="baseline-note">এই score raw ADC-কে 0–500-এ proportional mapping করে; এটি official AQI বা safety measurement নয়।</div>
+    <div class="baseline-note">This score maps raw ADC proportionally to 0–500. It is not an official AQI or a safety measurement.</div>
   </div>
 
   <div class="card" style="display:none" id="mq8Metrics">
     <h2>🧪 MQ-8 Experimental Hydrogen IQI</h2>
-    <div class="msg">MQ-8 raw ADC থেকে normalized 0–100 Experimental IQI দেখানো হয়। এটি calibrated Hydrogen concentration বা safety rating নয়।</div>
+    <div class="msg">MQ-8 displays a normalized 0–100 experimental response score from raw ADC. It is not a calibrated hydrogen concentration or safety rating.</div>
     <div class="analysis-meta">
       <div><label>Experimental IQI Score</label><b id="mq8RawAdc">—</b></div>
       <div><label>IQI Range</label><b id="mq8Ppm">0–100</b></div>
@@ -277,12 +288,12 @@ button.ghost{box-shadow:none}
     <div class="analysis-actions"><button id="setH2Reference" class="ghost">Save experimental ADC reference</button></div>
     <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference is optional and does not calibrate gas concentration.</div>
     <div class="baseline-note">Score bands: 80–100 Good, 60–79 Moderate, 40–59 Poor, 20–39 Very Poor, 0–19 Critical.</div>
-    <div class="baseline-note">এটি ADC-ভিত্তিক experimental relative response index; official IQI/AQI, Hydrogen PPM বা leak-safety measurement নয়।</div>
+    <div class="baseline-note">This is an experimental ADC-based relative response index, not an official IQI/AQI, hydrogen PPM value or leak-safety measurement.</div>
   </div>
 
   <div class="card" style="display:none" id="sampleAnalysis">
     <h2>🧪 MQ-135 Final Air Check</h2>
-    <div class="msg">Start collection চাপলে এরপর থেকে যতগুলো নতুন MQ-135 sample আসবে, সবগুলো জমা হবে। Finish চাপলে sample সংখ্যার average দিয়ে একটি final status দেখাবে। নির্দিষ্ট sample সংখ্যা লাগবে না।</div>
+    <div class="msg">Press Start Collection to gather new MQ-135 samples. Press Finish to calculate the average and display a final status. No fixed sample count is required.</div>
     <div class="analysis-actions" style="margin-top:12px">
       <button id="analysisStart">▶ Start collecting</button>
       <button id="analysisFinish" class="ghost" disabled>■ Finish & show result</button>
@@ -292,15 +303,15 @@ button.ghost{box-shadow:none}
       <div><label>Average Experimental AQI Score</label><b id="analysisAverage">—</b></div>
       <div><label>Min / Max Experimental AQI Score</label><b id="analysisRange">—</b></div>
     </div>
-    <div class="analysis-result" id="analysisFinal" aria-live="polite">Collection এখনো শুরু হয়নি।</div>
-    <div class="baseline-note">এটি MQ-135-এর relative sensor response; official AQI, নির্দিষ্ট pollutant ppm বা medical-grade measurement নয়। Baseline ও threshold পরীক্ষামূলক।</div>
+    <div class="analysis-result" id="analysisFinal" aria-live="polite">Collection has not started.</div>
+    <div class="baseline-note">This represents relative MQ-135 sensor response, not official AQI, a specific pollutant concentration or a medical-grade measurement. Baselines and thresholds are experimental.</div>
   </div>
 
   <div class="card" style="margin-top:16px">
     <h2>📊 Sensor Readings Summary</h2>
     <div class="tools">
       <input id="sSearch" placeholder="Location diye khojo…">
-      <select id="sFilter"><option value="">Shob sensor</option></select>
+      <select id="sFilter"><option value="">All sensors</option></select>
       <button id="delSel" class="stop" style="display:none">🗑 Delete selected (<span id="selN">0</span>)</button>
     </div>
     <div class="wrap"><table>
@@ -308,7 +319,7 @@ button.ghost{box-shadow:none}
       <tbody id="sRows"><tr><td colspan="12" class="msg">Loading…</td></tr></tbody>
     </table></div>
     <div class="msg" id="sCount"></div>
-    <div class="msg">📈 diagram dekhabe · ✕ ekta row muchhbe · tick diye (ba upore er box diye shob) select kore 🗑 Delete selected chaple ek shathe muchhbe.</div>
+    <div class="msg">📈 View chart · ✕ Delete a row · Select rows using the checkboxes (or select all), then press Delete Selected.</div>
   </div>
 </main>
 <script>
@@ -359,7 +370,7 @@ function showResult(rd, text){
   const status = isMq135 || isMq5 ? responseBand(displayValue, rd.sensor) : (isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : ''));
   $('rVal').textContent = rd ? displayValue.toFixed(2) + ' ' + displayUnit : '--';
   const label = isMq135 ? 'Experimental AQI-style score · ' : (isMq5 ? 'Experimental MQ-5 IQI · ' : (isMq7 ? 'Experimental MQ-7 IQI · ' : (rd && rd.sensor === 'MQ-8' ? 'Experimental MQ-8 Hydrogen IQI · ' : (isMq ? 'Experimental Estimated PPM display · ' : ''))));
-  $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '% RH (' + (Number(rd.humidity) < 30 ? 'Low' : Number(rd.humidity) <= 60 ? 'Comfortable' : Number(rd.humidity) <= 70 ? 'Moderate' : 'High') + ')' : '') : 'Kono reading nai');
+  $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '% RH (' + (Number(rd.humidity) < 30 ? 'Low' : Number(rd.humidity) <= 60 ? 'Comfortable' : Number(rd.humidity) <= 70 ? 'Moderate' : 'High') + ')' : '') : 'No reading available');
   $('result').style.background = status ? (SC[status] || '#64748b') : '#64748b';
 }
 
@@ -420,7 +431,7 @@ function renderStability(){
     $('stabilityAverage').textContent = '—';
     $('stabilityRange').textContent = '—';
     $('stabilityVariation').textContent = '—';
-    $('stabilityResult').textContent = 'এখনো কোনো MQ-135 reading পাওয়া যায়নি।';
+    $('stabilityResult').textContent = 'No MQ-135 readings have been received yet.';
     return;
   }
   const avg = vals.reduce((a,b)=>a+b,0) / vals.length;
@@ -430,11 +441,11 @@ function renderStability(){
   $('stabilityRange').textContent = lo.toFixed(0) + ' / ' + hi.toFixed(0);
   $('stabilityVariation').textContent = variation == null ? '—' : variation.toFixed(1) + '%';
   if(vals.length < 5){
-    $('stabilityResult').textContent = 'আরও reading দরকার। অন্তত ৫টি reading হলে ওঠানামা দেখানো যাবে।';
+    $('stabilityResult').textContent = 'More readings are needed. Variation can be displayed after at least 5 readings.';
   } else if(variation <= 10){
-    $('stabilityResult').textContent = 'কম ওঠানামা দেখা যাচ্ছে। এটি কেবল সাম্প্রতিক readings-এর stability indication; sensor calibration বা air-safety confirmation নয়।';
+    $('stabilityResult').textContent = 'Low variation detected. This indicates recent reading stability only; it does not confirm sensor calibration or air safety.';
   } else {
-    $('stabilityResult').textContent = 'বেশি ওঠানামা দেখা যাচ্ছে। Sensor response এখনো স্থির নয়; baseline সেট কোরো না।';
+    $('stabilityResult').textContent = 'High variation detected. The sensor response is not stable yet; do not set the baseline.';
   }
 }
 
@@ -501,9 +512,9 @@ function renderRows(){
     + '<td class="num">' + f2(r.min, r.unit) + '</td><td class="num">' + f2(r.max, r.unit) + '</td><td class="num">' + f2(r.avg, r.unit) + '</td>'
     + '<td class="num">' + (r.humidity == null ? '—' : Number(r.humidity).toFixed(1) + '%') + '</td><td class="num">' + r.samples + '</td>'
     + '<td><span class="badge" style="background:' + (SC[r.status] || '#64748b') + '">' + esc(r.status) + '</span>' + (r.sensor === 'DHT11' && r.humidityStatus ? '<div class="msg">Humidity: ' + esc(r.humidityStatus) + '</div>' : '') + '</td>'
-    + '<td style="white-space:nowrap"><button class="ghost" data-view="' + esc(r.id) + '" style="padding:3px 9px" title="Diagram dekho">📈</button> '
-    + '<button class="ghost" data-del="' + esc(r.id) + '" style="padding:3px 9px" title="Muchhe felo">✕</button></td></tr>'
-  ).join('') : '<tr><td colspan="12" class="msg">Kichu paoa jay nai.</td></tr>';
+    + '<td style="white-space:nowrap"><button class="ghost" data-view="' + esc(r.id) + '" style="padding:3px 9px" title="View chart">📈</button> '
+    + '<button class="ghost" data-del="' + esc(r.id) + '" style="padding:3px 9px" title="Delete">✕</button></td></tr>'
+  ).join('') : '<tr><td colspan="12" class="msg">No results found.</td></tr>';
   $('sCount').textContent = list.length + ' / ' + rows.length + ' row';
   updateSel();
 }
@@ -587,7 +598,7 @@ $('deviceSensor').onchange = async () => {
     await deviceControl({enabled:false, sensor:$('deviceSensor').value, name:$('deviceName').value, location:$('deviceLoc').value});
     $('deviceStatus').textContent += ' · Selection saved; press Start';
   } catch(e) {
-    $('deviceStatus').textContent = 'Sensor selection save failed: ' + e.message;
+    $('deviceStatus').textContent = 'Unable to save sensor selection: ' + e.message;
   }
 };
 $('deviceSave').onclick = async () => {
@@ -604,7 +615,7 @@ $('deviceStop').onclick = async () => {
 };
 $('setBaseline').onclick = async () => {
   const latest = reads.find((rd) => rd.sensor === 'MQ-135');
-  if(!latest) { $('baselineStatus').textContent = 'Age MQ-135 reading website-e ashte hobe.'; return; }
+  if(!latest) { $('baselineStatus').textContent = 'Wait for an MQ-135 reading to arrive on the website.'; return; }
   if(!confirm('Current MQ-135 reading ' + Number(latest.value).toFixed(0) + ' ADC-ke clean-air baseline hisebe set korbe? Nischit hou je ekhankar hawa relatively clean.')) return;
   try {
     const r = await fetch('/api/sensors', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'set-air-baseline', value:latest.value})});
@@ -619,7 +630,7 @@ $('setBaseline').onclick = async () => {
 $('setH2Reference').onclick = async () => {
   const latest = reads.find(rd => rd.sensor === 'MQ-8');
   if(!latest) {
-    $('h2ReferenceStatus').textContent = 'Age MQ-8 ADC reading website-e ashte hobe.';
+    $('h2ReferenceStatus').textContent = 'Wait for an MQ-8 ADC reading to arrive on the website.';
     return;
   }
   if(!confirm('Current MQ-8 reading ' + Number(latest.value).toFixed(0) + ' ADC-ke experimental reference hisebe save korbe? Eta Hydrogen PPM calibration noy ebong leak safety confirm kore na.')) return;
@@ -674,7 +685,7 @@ function acceptAnalysisReadings(list){
     if(Number.isFinite(v)) analysis.values.push(v);
   }
   renderAnalysis();
-  if(fresh.length) $('analysisFinal').textContent = 'Collecting… ' + analysis.values.length + 'টি sample পাওয়া গেছে। Finish চাপলে final result দেখাবে।';
+  if(fresh.length) $('analysisFinal').textContent = 'Collecting… ' + analysis.values.length + ' sample(s) received. Press Finish to view the final result.';
 }
 async function pollAnalysis(){
   if(!analysis || !analysis.active) return;
@@ -683,7 +694,7 @@ async function pollAnalysis(){
     const j = await r.json();
     if(r.ok) acceptAnalysisReadings(j.readings || []);
   }catch(e){
-    $('analysisFinal').textContent = 'Reading fetch করা যায়নি: ' + e.message;
+    $('analysisFinal').textContent = 'Unable to fetch readings: ' + e.message;
   }
 }
 $('analysisStart').onclick = async () => {
@@ -709,7 +720,7 @@ $('analysisFinish').onclick = () => {
   $('analysisFinish').disabled = true;
   renderAnalysis();
   if(!vals.length){
-    $('analysisFinal').textContent = 'কোনো নতুন MQ-135 sample পাওয়া যায়নি। Device চালু আছে এবং website-এ reading আসছে কি না দেখো, তারপর আবার Start collecting চাপো।';
+    $('analysisFinal').textContent = 'No new MQ-135 samples were received. Check that the device is running and readings are reaching the website, then start collection again.';
     return;
   }
   const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
@@ -729,7 +740,7 @@ async function load(){
     rows = j.rows; reads = j.readings;
     $('warn').style.display = j.persistent ? 'none' : 'block';
     const cur = $('sFilter').value;
-    $('sFilter').innerHTML = '<option value="">Shob sensor</option>' + [...new Set(rows.map((x) => x.sensor))].sort().map((s) => '<option' + (s === cur ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
+    $('sFilter').innerHTML = '<option value="">All sensors</option>' + [...new Set(rows.map((x) => x.sensor))].sort().map((s) => '<option' + (s === cur ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
     if(!session) showResult(reads[0] || null);
     renderStability();
     renderMq135Metrics();
@@ -754,12 +765,12 @@ async function postReading(loc, sensor, value, humidity){
 }
 $('msave').onclick = async () => {
   const loc = $('loc').value.trim(), sid = $('sensor').value;
-  if(!loc) return setMsg('Age Location dao');
+  if(!loc) return setMsg('Enter a location first');
   try{
     const j = await postReading(loc, sid, $('mval').value, $('mhum').value);
     chart.id = j.row.id; await fetchChartPts();
     $('mval').value = ''; $('mhum').value = '';
-    showResult(j.reading); drawChart(); renderRows(); setMsg('Save hoyeche ✔');
+    showResult(j.reading); drawChart(); renderRows(); setMsg('Saved ✔');
   }catch(e){ setMsg(e.message); }
 };
 function setMsg(t){ $('sStatus').textContent = t; }
@@ -807,7 +818,7 @@ async function onLine(s, line){
   try{
     const j = await postReading(s.loc, s.sid, p.value, s.sid === 'DHT11' ? p.humidity : null);
     s.saved++; s.status = j.reading.status;
-  }catch(e){ setMsg('Save hoy nai: ' + e.message); }
+  }catch(e){ setMsg('Save failed: ' + e.message); }
   s.busy = false;
 }
 async function readLoop(s){
@@ -830,18 +841,18 @@ async function readLoop(s){
   clearInterval(s.timer);
   const saved = s.saved;
   session = null; setRunning(false);
-  setMsg('Stop hoyeche. ' + saved + 'ta reading save hoyeche.');
+  setMsg('Stopped. ' + saved + ' reading(s) saved.');
   load();
 }
 $('start').onclick = async () => {
   const loc = $('loc').value.trim(), sid = $('sensor').value;
-  if(!loc) return setMsg('Age Location dao');
-  if(!('serial' in navigator)) return setMsg('Ei browser e USB serial cholbe na. Computer e Chrome ba Edge e kholo. (Wi-Fi/ESP32 hole "Wi-Fi" option dekho)');
+  if(!loc) return setMsg('Enter a location first');
+  if(!('serial' in navigator)) return setMsg('USB Serial is not supported in this browser. Use Chrome or Edge on a computer. For Wi-Fi devices, use the Wi-Fi control.');
   let port;
   try{
     port = await navigator.serial.requestPort();
     await port.open({baudRate: Number($('baud').value) || 115200});
-  }catch(e){ return setMsg('Port khola jay nai: ' + e.message); }
+  }catch(e){ return setMsg('Unable to open port: ' + e.message); }
   const sens = sensorOf(sid);
   session = {port, sid, loc, unit:sens.unit, preheat:sens.preheat, t0:Date.now(), lastLine:Date.now(), last:0, saved:0, busy:false, stop:false, live:null, status:''};
   setRunning(true);
