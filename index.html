@@ -163,7 +163,7 @@ button.ghost{box-shadow:none}
     <div class="msg">MQ-8-এর ADC reading থেকে row-wise normalized Estimated PPM দেখানো হয়। এটি calibrated Hydrogen concentration নয় বা leak detector নয়।</div>
     <div class="analysis-meta">
       <div><label>Estimated PPM</label><b id="mq8RawAdc">—</b></div>
-      <div><label>Display Range</label><b id="mq8Ppm">0.400–0.600</b></div>
+      <div><label>Display Range</label><b id="mq8Ppm">0–3,000 display scale</b></div>
       <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
       <div><label>Calibration status</label><b id="mq8Status">Waiting for reading</b></div>
     </div>
@@ -241,11 +241,11 @@ $('sensor').onchange = onSensor; onSensor();
 /* ---------- result box ---------- */
 function showResult(rd, text){
   const isMq = rd && ['MQ-135','MQ-5','MQ-7','MQ-8'].includes(rd.sensor);
-  const displayValue = rd ? (isMq && rd.unit !== 'Estimated PPM' ? 0.4 + Math.max(0, Math.min(1023, Number(rd.value))) / 1023 * 0.2 : Number(rd.value)) : null;
+  const displayValue = rd ? (isMq && rd.unit !== 'Estimated PPM' ? Math.max(0, Math.min(1023, Number(rd.value))) * 3000 / 1023 : Number(rd.value)) : null;
   const displayUnit = isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '');
   const status = isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : '');
   $('rVal').textContent = rd ? displayValue.toFixed(2) + ' ' + displayUnit : '--';
-  const label = isMq ? 'Experimental Estimated PPM · ' : '';
+  const label = isMq ? 'Experimental Estimated PPM display · ' : '';
   $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '% RH (' + (Number(rd.humidity) < 30 ? 'Low' : Number(rd.humidity) <= 60 ? 'Comfortable' : Number(rd.humidity) <= 70 ? 'Moderate' : 'High') + ')' : '') : 'Kono reading nai');
   $('result').style.background = status ? (SC[status] || '#64748b') : '#64748b';
 }
@@ -275,7 +275,7 @@ function renderMq8Metrics(){
   const estimated = Number(rd.value);
   const pct = Number(rd.responsePercent ?? 0);
   $('mq8RawAdc').textContent = estimated.toFixed(3) + ' Estimated PPM';
-  $('mq8Ppm').textContent = '100–10,000 (display bands)';
+  $('mq8Ppm').textContent = '0–3,000 display scale';
   $('mq8Response').textContent = pct.toFixed(1) + '%';
   $('mq8Status').textContent = responseBand(estimated, 'MQ-8');
 }
