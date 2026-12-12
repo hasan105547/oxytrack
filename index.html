@@ -44,7 +44,10 @@ th:nth-child(11),td:nth-child(11){width:92px}
 .wrap table{margin:0}
 tr.sel td{background:rgba(14,165,164,.13)}
 .wrap{overflow-x:auto}
-.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
+.badge{display:inline-block;padding:5px 10px;border-radius:8px;font-size:13px;font-weight:750;color:#fff;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:center;max-width:100%;min-width:72px;box-shadow:0 1px 2px rgba(15,23,42,.16)}
+td:nth-child(9){white-space:normal;overflow:visible;min-width:130px}
+.aqi span{display:block;font-size:15px;font-weight:750;line-height:1.45;margin:9px auto 0;max-width:100%;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.18)}
+.analysis-result strong{display:inline-block;font-size:17px;font-weight:800;padding:5px 10px;border-radius:8px;background:#fff;color:#172b3a!important;border:2px solid currentColor;}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .tools input,.tools select{width:auto;flex:1;min-width:140px}
 details summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:12px}
@@ -207,7 +210,7 @@ button.ghost{box-shadow:none}
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Normal:'#22a06b',Low:'#16a34a','Low Response':'#16a34a',Comfortable:'#16a34a',Cool:'#2563eb',Moderate:'#ca8a04','Moderate Response':'#ca8a04',Caution:'#ca8a04',High:'#ea580c','High Response':'#ea580c','Very High':'#dc2626','Very High Response':'#dc2626',Poor:'#ea580c',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d','Extremely Unhealthy':'#450a0a','Extremely High':'#7f1d1d','Extremely High Response':'#7f1d1d','Very Poor':'#7f1d1d','High Hydrogen Response':'#dc2626',Hazardous:'#7f1d1d'};
+const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#15803d',Normal:'#15803d',Low:'#16a34a','Low Response':'#16a34a',Comfortable:'#16a34a',Cool:'#2563eb',Moderate:'#a16207','Moderate Response':'#a16207',Caution:'#a16207',High:'#ea580c','High Response':'#ea580c','Very High':'#dc2626','Very High Response':'#dc2626',Poor:'#c2410c',Warm:'#c2410c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d','Extremely Unhealthy':'#450a0a','Extremely High':'#7f1d1d','Extremely High Response':'#7f1d1d','Very Poor':'#7f1d1d','High Hydrogen Response':'#dc2626',Hazardous:'#7f1d1d'};
 const SENSORS = [
   {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
