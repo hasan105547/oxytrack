@@ -162,18 +162,18 @@ button.ghost{box-shadow:none}
   </div>
 
   <div class="card" style="display:none" id="mq8Metrics">
-    <h2>🧪 MQ-8 Hydrogen Response Scale</h2>
-    <div class="msg">MQ-8-এর ADC reading থেকে row-wise normalized Estimated PPM দেখানো হয়। এটি calibrated Hydrogen concentration নয় বা leak detector নয়।</div>
+    <h2>🧪 MQ-8 Experimental Hydrogen IQI</h2>
+    <div class="msg">MQ-8 raw ADC থেকে normalized 0–100 Experimental IQI দেখানো হয়। এটি calibrated Hydrogen concentration বা safety rating নয়।</div>
     <div class="analysis-meta">
-      <div><label>Estimated PPM</label><b id="mq8RawAdc">—</b></div>
-      <div><label>Display Range</label><b id="mq8Ppm">0–3,000 display scale</b></div>
+      <div><label>Experimental IQI Score</label><b id="mq8RawAdc">—</b></div>
+      <div><label>IQI Range</label><b id="mq8Ppm">0–100</b></div>
       <div><label>Response Percentage</label><b id="mq8Response">—</b></div>
       <div><label>Calibration status</label><b id="mq8Status">Waiting for reading</b></div>
     </div>
     <div class="analysis-actions"><button id="setH2Reference" class="ghost">Save experimental ADC reference</button></div>
     <div class="baseline-note" id="h2ReferenceStatus">MQ-8 reference is optional and does not calibrate gas concentration.</div>
-    <div class="baseline-note">MQ-8-এর নির্ভরযোগ্য Hydrogen calibration না থাকায় environmental status দেখানো হচ্ছে না।</div>
-    <div class="baseline-note">Estimated PPM হলো প্রতি location ও sensor-এর filtered Min–Max অনুযায়ী 0.4–0.6 scale-এ normalized display value। এটি calibrated gas concentration নয় এবং safety measurement হিসেবে ব্যবহার করা যাবে না।</div>
+    <div class="baseline-note">Score bands: 80–100 Good, 60–79 Moderate, 40–59 Poor, 20–39 Very Poor, 0–19 Critical.</div>
+    <div class="baseline-note">এটি ADC-ভিত্তিক experimental relative response index; official IQI/AQI, Hydrogen PPM বা leak-safety measurement নয়।</div>
   </div>
 
   <div class="card" style="display:none" id="sampleAnalysis">
@@ -215,7 +215,7 @@ const SENSORS = [
   {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'Experimental IQI score (0–100)'},
   {id:'MQ-7', label:'MQ-7 (CO-sensitive)', unit:'ADC', preheat:180, measures:'Experimental IQI score (0–100)'},
-  {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
+  {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive)', unit:'ADC', preheat:180, measures:'Experimental IQI score (0–100)'},
   {id:'MH-Z19B', label:'MH-Z19B (NDIR CO₂)', unit:'ppm', preheat:180, measures:'CO₂ (NDIR)'},
   {id:'DHT11', label:'DHT11 (Temperature & Humidity)', unit:'°C', preheat:2, measures:'temperature & humidity'},
 ];
@@ -250,11 +250,11 @@ function showResult(rd, text){
   const raw = rd ? Math.max(0, Math.min(1023, Number(rd.value))) : 0;
   const displayValue = rd ? (isMq135 ? (rd.unit === 'Experimental AQI Score' ? Number(rd.value) : raw * 500 / 1023)
     : (isMq5 || isMq7) ? (rd.unit === 'Experimental IQI Score' ? Number(rd.value) : 100 - raw * 100 / 1023)
-    : (isMq && rd.unit !== 'Estimated PPM' ? raw * 3000 / 1023 : Number(rd.value))) : null;
-  const displayUnit = isMq135 ? 'Experimental AQI Score' : ((isMq5 || isMq7) ? 'Experimental IQI Score' : (isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '')));
+    : (isMq && rd.unit !== 'Estimated PPM' && rd.unit !== 'Experimental IQI Score' ? raw * 3000 / 1023 : Number(rd.value))) : null;
+  const displayUnit = isMq135 ? 'Experimental AQI Score' : ((isMq5 || isMq7 || (rd && rd.sensor === 'MQ-8')) ? 'Experimental IQI Score' : (isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '')));
   const status = isMq135 || isMq5 ? responseBand(displayValue, rd.sensor) : (isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : ''));
   $('rVal').textContent = rd ? displayValue.toFixed(2) + ' ' + displayUnit : '--';
-  const label = isMq135 ? 'Experimental AQI-style score · ' : (isMq5 ? 'Experimental MQ-5 IQI · ' : (isMq7 ? 'Experimental MQ-7 IQI · ' : (isMq ? 'Experimental Estimated PPM display · ' : '')));
+  const label = isMq135 ? 'Experimental AQI-style score · ' : (isMq5 ? 'Experimental MQ-5 IQI · ' : (isMq7 ? 'Experimental MQ-7 IQI · ' : (rd && rd.sensor === 'MQ-8' ? 'Experimental MQ-8 Hydrogen IQI · ' : (isMq ? 'Experimental Estimated PPM display · ' : ''))));
   $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '% RH (' + (Number(rd.humidity) < 30 ? 'Low' : Number(rd.humidity) <= 60 ? 'Comfortable' : Number(rd.humidity) <= 70 ? 'Moderate' : 'High') + ')' : '') : 'Kono reading nai');
   $('result').style.background = status ? (SC[status] || '#64748b') : '#64748b';
 }
@@ -268,8 +268,7 @@ function responseBand(displayValue, sensor){
   const p = Math.max(0, Number(displayValue) || 0);
   if(sensor === 'MQ-135') return p <= 50 ? 'Good' : p <= 100 ? 'Moderate' : p <= 150 ? 'Caution' : p <= 200 ? 'Unhealthy' : p <= 300 ? 'Very Unhealthy' : 'Extremely Unhealthy';
   if(sensor === 'MQ-5') return p >= 80 ? 'Good' : p >= 60 ? 'Moderate' : p >= 40 ? 'Poor' : p >= 20 ? 'Very Poor' : 'Critical';
-  if(sensor === 'MQ-7') return p >= 80 ? 'Good' : p >= 60 ? 'Moderate' : p >= 40 ? 'Poor' : p >= 20 ? 'Very Poor' : 'Critical';
-  if(sensor === 'MQ-8') return p <= 100 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
+  if(sensor === 'MQ-7' || sensor === 'MQ-8') return p >= 80 ? 'Good' : p >= 60 ? 'Moderate' : p >= 40 ? 'Poor' : p >= 20 ? 'Very Poor' : 'Critical';
   return 'Unknown';
 }
 function renderMq8Metrics(){
@@ -283,9 +282,9 @@ function renderMq8Metrics(){
   }
   const estimated = Number(rd.value);
   const pct = Number(rd.responsePercent ?? 0);
-  $('mq8RawAdc').textContent = estimated.toFixed(3) + ' Estimated PPM';
-  $('mq8Ppm').textContent = '0–3,000 display scale';
-  $('mq8Response').textContent = pct.toFixed(1) + '%';
+  $('mq8RawAdc').textContent = estimated.toFixed(2) + ' / 100 IQI';
+  $('mq8Ppm').textContent = '0–100';
+  $('mq8Response').textContent = pct.toFixed(1) + '% ADC response';
   $('mq8Status').textContent = responseBand(estimated, 'MQ-8');
 }
 function renderMq135Metrics(){
