@@ -212,7 +212,7 @@ module.exports = async (req, res) => {
         }
         return res.status(200).json(cfg);
       }
-      const isPpmRecord = (x) => String(x && x.unit || '').trim().toLowerCase() === 'ppm';
+      const isPpmRecord = (x) => MQ_SENSORS.has(String(x && x.sensor || '')) && String(x && x.unit || '').trim().toLowerCase() === 'ppm';
       if (req.query && req.query.id) {
         const source = (await s.readsFor(String(req.query.id))).filter((rd) => !isPpmRecord(rd));
         const kept = iqrFilter(source);
