@@ -75,6 +75,25 @@ button.ghost{box-shadow:none}
 .wrap{border-radius:14px}
 @media(max-width:760px){body{padding:12px 0 24px}main{padding:12px}.grid{grid-template-columns:1fr}.card{padding:16px}.aqi{width:min(100%,270px)}}
 
+
+/* Professional sensor status and score guide */
+.status-guide{margin-top:18px}
+.status-guide-intro{color:var(--muted);font-size:13px;line-height:1.6;margin:-3px 0 16px}
+.guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.guide-panel{border:1px solid var(--border);border-radius:14px;padding:15px;background:rgba(255,255,255,.48);min-width:0}
+.guide-panel h3{font-size:15px;margin:0 0 5px;color:var(--text)}
+.guide-panel .guide-desc{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 11px}
+.guide-list{display:grid;gap:7px}
+.guide-item{display:grid;grid-template-columns:minmax(112px,.8fr) minmax(0,1.2fr);align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.62);font-size:12px;line-height:1.4}
+.guide-item span:last-child{color:var(--muted)}
+.status-pill{display:inline-flex;align-items:center;justify-content:center;width:max-content;max-width:100%;padding:4px 8px;border-radius:7px;font-size:11px;font-weight:800;line-height:1.25;white-space:normal;text-align:center;color:#fff}
+.st-good{background:#15803d}.st-mid{background:#a16207}.st-caution{background:#c2410c}.st-bad{background:#dc2626}.st-critical{background:#7f1d1d}.st-neutral{background:#64748b}.st-info{background:#2563eb}
+.guide-footnote{margin-top:14px;padding:12px 14px;border:1px solid #d977062e;background:#f59e0b12;border-radius:11px;color:var(--text);font-size:12px;line-height:1.6}
+.guide-legacy{margin-top:12px;border-top:1px solid var(--border);padding-top:12px}
+.guide-legacy summary{font-weight:700}
+.guide-legacy .guide-desc{margin-top:9px}
+@media(max-width:760px){.guide-grid{grid-template-columns:1fr}.guide-item{grid-template-columns:minmax(105px,.8fr) minmax(0,1.2fr)}}
+
 </style>
 </head>
 <body>
@@ -136,6 +155,91 @@ button.ghost{box-shadow:none}
       <svg id="chart" viewBox="0 0 400 150" width="100%" style="display:block"></svg>
     </div>
   </div>
+
+
+  <section class="card status-guide" id="statusGuide" aria-labelledby="statusGuideTitle">
+    <h2 id="statusGuideTitle">📘 Status &amp; Score Guide</h2>
+    <p class="status-guide-intro">OxyTrack-এ ব্যবহৃত sensor status ও score-এর অর্থ এখানে একসাথে দেওয়া হলো। প্রতিটি sensor-এর scale আলাদা—এক sensor-এর score বা status অন্য sensor-এর সঙ্গে সরাসরি তুলনা করা যাবে না।</p>
+    <div class="guide-grid">
+      <article class="guide-panel">
+        <h3>MQ-5 · MQ-7 · MQ-8</h3>
+        <p class="guide-desc">Experimental IQI Score · 0–100. বেশি score মানে এই experimental scale-এ তুলনামূলক কম ADC response.</p>
+        <div class="guide-list">
+          <div class="guide-item"><span class="status-pill st-good">80–100 · Good</span><span>তুলনামূলক কম sensor response</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">60–79 · Moderate</span><span>মাঝারি response</span></div>
+          <div class="guide-item"><span class="status-pill st-caution">40–59 · Poor</span><span>বেশি response</span></div>
+          <div class="guide-item"><span class="status-pill st-bad">20–39 · Very Poor</span><span>অনেক বেশি response</span></div>
+          <div class="guide-item"><span class="status-pill st-critical">0–19 · Critical</span><span>সর্বোচ্চ response band</span></div>
+        </div>
+      </article>
+      <article class="guide-panel">
+        <h3>MQ-135</h3>
+        <p class="guide-desc">Experimental AQI-style Score · 0–500. এটি raw ADC-এর proportional score, official AQI নয়.</p>
+        <div class="guide-list">
+          <div class="guide-item"><span class="status-pill st-good">0–50 · Good</span><span>কম score band</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">51–100 · Moderate</span><span>মাঝারি score band</span></div>
+          <div class="guide-item"><span class="status-pill st-caution">101–150 · Caution</span><span>সতর্কতার band</span></div>
+          <div class="guide-item"><span class="status-pill st-bad">151–200 · Unhealthy</span><span>উচ্চ score band</span></div>
+          <div class="guide-item"><span class="status-pill st-critical">201–300 · Very Unhealthy</span><span>খুব উচ্চ score band</span></div>
+          <div class="guide-item"><span class="status-pill st-critical">301–500 · Extremely Unhealthy</span><span>সর্বোচ্চ score band</span></div>
+        </div>
+      </article>
+      <article class="guide-panel">
+        <h3>MH-Z19B · CO₂</h3>
+        <p class="guide-desc">NDIR sensor reading · ppm. নিচেরগুলো OxyTrack-এর configured display bands.</p>
+        <div class="guide-list">
+          <div class="guide-item"><span class="status-pill st-good">0–600 · Good</span><span>কম CO₂ reading</span></div>
+          <div class="guide-item"><span class="status-pill st-info">601–1000 · Normal</span><span>স্বাভাবিক display band</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">1001–1500 · Moderate</span><span>মাঝারি band</span></div>
+          <div class="guide-item"><span class="status-pill st-caution">1501–2000 · Poor</span><span>উচ্চ band</span></div>
+          <div class="guide-item"><span class="status-pill st-bad">2001–5000+ · Very Poor</span><span>খুব উচ্চ band</span></div>
+        </div>
+      </article>
+      <article class="guide-panel">
+        <h3>DHT11 · Temperature</h3>
+        <p class="guide-desc">Temperature status · °C. এটি শুধু temperature category.</p>
+        <div class="guide-list">
+          <div class="guide-item"><span class="status-pill st-info">Below 18°C · Cool</span><span>ঠান্ডা</span></div>
+          <div class="guide-item"><span class="status-pill st-good">18–26°C · Comfortable</span><span>আরামদায়ক temperature band</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">Above 26–32°C · Warm</span><span>উষ্ণ</span></div>
+          <div class="guide-item"><span class="status-pill st-bad">Above 32°C · Hot</span><span>গরম</span></div>
+        </div>
+      </article>
+      <article class="guide-panel">
+        <h3>DHT11 · Humidity</h3>
+        <p class="guide-desc">Relative Humidity status · %RH. Temperature থেকে আলাদা category.</p>
+        <div class="guide-list">
+          <div class="guide-item"><span class="status-pill st-info">Below 30% · Low</span><span>কম humidity</span></div>
+          <div class="guide-item"><span class="status-pill st-good">30–60% · Comfortable</span><span>আরামদায়ক humidity band</span></div>
+          <div class="guide-item"><span class="status-pill st-mid">Above 60–70% · Moderate</span><span>মাঝারি humidity</span></div>
+          <div class="guide-item"><span class="status-pill st-caution">Above 70% · High</span><span>বেশি humidity</span></div>
+        </div>
+      </article>
+      <article class="guide-panel">
+        <h3>Baseline &amp; Reading States</h3>
+        <p class="guide-desc">কিছু status score category নয়; এগুলো setup বা reading-এর অবস্থা বোঝায়.</p>
+        <div class="guide-list">
+          <div class="guide-item"><span class="status-pill st-neutral">Baseline needed</span><span>প্রয়োজনীয় reference/baseline এখনো সেট করা হয়নি</span></div>
+          <div class="guide-item"><span class="status-pill st-neutral">Unknown</span><span>status নির্ধারণের মতো পরিচিত rule নেই</span></div>
+          <div class="guide-item"><span class="status-pill st-neutral">No reading</span><span>এখনো sensor reading পাওয়া যায়নি</span></div>
+        </div>
+      </article>
+    </div>
+    <details class="guide-legacy">
+      <summary>পুরোনো / অতিরিক্ত রেকর্ডে দেখা যেতে পারে এমন Status</summary>
+      <p class="guide-desc">আগের test data বা পুরোনো record-এ নিচের label-গুলো থাকতে পারে। এগুলো বর্তমান sensor-specific scale-এর বিকল্প নয়.</p>
+      <div class="guide-list">
+        <div class="guide-item"><span class="status-pill st-good">Healthy / Excellent</span><span>পুরোনো record-এ ভালো condition বোঝাতে ব্যবহৃত label</span></div>
+        <div class="guide-item"><span class="status-pill st-good">Safe / Low / Low Response</span><span>পুরোনো test বা response label; calibrated safety verdict নয়</span></div>
+        <div class="guide-item"><span class="status-pill st-mid">Moderate Response / Caution</span><span>মাঝারি বা সতর্কতার response label</span></div>
+        <div class="guide-item"><span class="status-pill st-caution">High / High Response / Very High</span><span>উচ্চ response বোঝাতে ব্যবহৃত label</span></div>
+        <div class="guide-item"><span class="status-pill st-bad">Very High Response / Poor</span><span>আরও বেশি response বোঝাতে ব্যবহৃত label</span></div>
+        <div class="guide-item"><span class="status-pill st-critical">Extremely High / Extremely High Response / Hazardous</span><span>পুরোনো বা experimental response label; official hazard classification নয়</span></div>
+        <div class="guide-item"><span class="status-pill st-bad">High Hydrogen Response</span><span>MQ-8-এর পুরোনো experimental response label</span></div>
+      </div>
+    </details>
+    <div class="guide-footnote"><b>গুরুত্বপূর্ণ:</b> MQ-5, MQ-7 ও MQ-8-এর IQI এবং MQ-135-এর AQI-style score পরীক্ষামূলক ADC-based index—official AQI/IQI, calibrated gas concentration বা safety certification নয়। MQ sensor-এর status দেখে কোনো জায়গাকে নিশ্চিতভাবে নিরাপদ বা বিপজ্জনক বলা যাবে না। MH-Z19B-এর CO₂ reading-ও শুধু CO₂ নির্দেশ করে, সব ধরনের air pollution নয়।</div>
+  </section>
 
   <div class="card" style="display:none" id="mqStability">
     <h2>📈 MQ-135 Sensor Stability</h2>
