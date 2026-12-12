@@ -207,7 +207,7 @@ button.ghost{box-shadow:none}
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Low:'#16a34a',Comfortable:'#16a34a',Cool:'#2563eb',Moderate:'#ca8a04',Elevated:'#ea580c',Poor:'#ea580c',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','High Hydrogen Response':'#dc2626','Very Unhealthy':'#7f1d1d',Hazardous:'#7f1d1d'};
+const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#22a06b',Normal:'#22a06b',Low:'#16a34a','Low Response':'#16a34a',Comfortable:'#16a34a',Cool:'#2563eb',Moderate:'#ca8a04','Moderate Response':'#ca8a04',Caution:'#ca8a04',High:'#ea580c','High Response':'#ea580c','Very High':'#dc2626','Very High Response':'#dc2626',Poor:'#ea580c',Warm:'#ea580c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d','Extremely Unhealthy':'#450a0a','Extremely High':'#7f1d1d','Extremely High Response':'#7f1d1d','Very Poor':'#7f1d1d','High Hydrogen Response':'#dc2626',Hazardous:'#7f1d1d'};
 const SENSORS = [
   {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
   {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
@@ -243,10 +243,10 @@ function showResult(rd, text){
   const isMq = rd && ['MQ-135','MQ-5','MQ-7','MQ-8'].includes(rd.sensor);
   const displayValue = rd ? (isMq && rd.unit !== 'Estimated PPM' ? 0.4 + Math.max(0, Math.min(1023, Number(rd.value))) / 1023 * 0.2 : Number(rd.value)) : null;
   const displayUnit = isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '');
-  const status = isMq && rd.unit !== 'Estimated PPM' ? responseBand(adcResponsePercent(rd.value), rd.sensor) : (rd ? rd.status : '');
+  const status = isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : '');
   $('rVal').textContent = rd ? displayValue.toFixed(2) + ' ' + displayUnit : '--';
-  const label = isMq ? 'Normalized sensor response · ' : '';
-  $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '%' : '') : 'Kono reading nai');
+  const label = isMq ? 'Experimental Estimated PPM · ' : '';
+  $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '% RH (' + (Number(rd.humidity) < 30 ? 'Low' : Number(rd.humidity) <= 60 ? 'Comfortable' : Number(rd.humidity) <= 70 ? 'Moderate' : 'High') + ')' : '') : 'Kono reading nai');
   $('result').style.background = status ? (SC[status] || '#64748b') : '#64748b';
 }
 
@@ -255,11 +255,12 @@ let h2Baseline = null;
 function adcResponsePercent(adc){
   return Math.max(0, Math.min(1023, Number(adc))) * 100 / 1023;
 }
-function responseBand(pct, sensor){
-  const p = Math.max(0, Math.min(100, Number(pct)));
-  if(sensor === 'MQ-135') return p <= 20 ? 'Excellent' : p <= 40 ? 'Good' : p <= 60 ? 'Moderate' : p <= 80 ? 'Poor' : 'Unhealthy';
-  if(sensor === 'MQ-5' || sensor === 'MQ-7') return p <= 25 ? 'Good' : p <= 50 ? 'Moderate' : p <= 75 ? 'Poor' : 'Unhealthy';
-  if(sensor === 'MQ-8') return p <= 25 ? 'Low' : p <= 50 ? 'Moderate' : p <= 75 ? 'Elevated' : 'High Hydrogen Response';
+function responseBand(estimatedPpm, sensor){
+  const p = Math.max(0, Number(estimatedPpm) || 0);
+  if(sensor === 'MQ-135') return p <= 50 ? 'Good' : p <= 100 ? 'Moderate' : p <= 150 ? 'Caution' : p <= 200 ? 'Unhealthy' : p <= 300 ? 'Very Unhealthy' : 'Extremely Unhealthy';
+  if(sensor === 'MQ-5') return p <= 200 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
+  if(sensor === 'MQ-7') return p <= 9 ? 'Low' : p <= 35 ? 'Moderate' : p <= 100 ? 'High' : p <= 200 ? 'Very High' : 'Extremely High';
+  if(sensor === 'MQ-8') return p <= 100 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
   return 'Unknown';
 }
 function renderMq8Metrics(){
@@ -274,9 +275,9 @@ function renderMq8Metrics(){
   const estimated = Number(rd.value);
   const pct = Number(rd.responsePercent ?? 0);
   $('mq8RawAdc').textContent = estimated.toFixed(3) + ' Estimated PPM';
-  $('mq8Ppm').textContent = '0.400–0.600';
+  $('mq8Ppm').textContent = '100–10,000 (display bands)';
   $('mq8Response').textContent = pct.toFixed(1) + '%';
-  $('mq8Status').textContent = responseBand(pct, 'MQ-8');
+  $('mq8Status').textContent = responseBand(estimated, 'MQ-8');
 }
 function renderMq135Metrics(){
   const rd = reads.find(x => x.sensor === 'MQ-135');
@@ -292,7 +293,7 @@ function renderMq135Metrics(){
   $('mqRawAdc').textContent = estimated.toFixed(3) + ' Estimated PPM';
   $('mqGasResponse').textContent = pct.toFixed(1) + '%';
   $('mqAirScore').textContent = Math.round(pct) + ' / 100';
-  $('mqAirStatus').textContent = responseBand(pct, 'MQ-135');
+  $('mqAirStatus').textContent = responseBand(estimated, 'MQ-135');
 }
 function renderStability(){
   const configuredLoc = ($('deviceLoc').value || '').trim().toLowerCase();
