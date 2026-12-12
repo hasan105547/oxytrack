@@ -11,7 +11,7 @@ const P = 'oxytrack:';
 const ROWS = P + 'sensor_rows', READS = P + 'sensor_readings', FLAG = P + 'sensor_seeded', OLD = P + 'sensors', DEVICE = P + 'device_control';
 
 const CATALOG = [
-  { id: 'MQ-135', label: 'MQ-135 (Estimated PPM display)', unit: 'ADC' },
+  { id: 'MQ-135', label: 'MQ-135 (Experimental AQI Score)', unit: 'ADC' },
   { id: 'MQ-5', label: 'MQ-5 (LPG / Natural Gas Estimated PPM display)', unit: 'ADC' },
   { id: 'MQ-7', label: 'MQ-7 (CO-sensitive Estimated PPM display)', unit: 'ADC' },
   { id: 'MQ-8', label: 'MQ-8 (Hydrogen-sensitive Estimated PPM display)', unit: 'ADC' },
@@ -26,8 +26,8 @@ const LIMITS = {
 };
 const LAST = { 'MH-Z19B': 'Very Poor', 'DHT11': 'Hot' };
 
-// Linear ADC-to-Estimated-PPM display scale (0..3000) so every configured display band can be reached.
-// This is an experimental display index, NOT calibrated gas concentration.
+// MQ-135 ADC maps proportionally to an experimental 0..500 AQI-style score.
+// This is NOT an official AQI calculation or calibrated pollutant measurement.
 const MQ_SENSORS = new Set(['MQ-135', 'MQ-5', 'MQ-7', 'MQ-8']);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
@@ -41,6 +41,11 @@ const responseStatus = (sensor, estimated) => {
   if (sensor === 'MQ-8') return p <= 100 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
   return 'Unknown';
 };
+const experimentalAqiScore = (value) => {
+  const adc = Number(value);
+  if (!Number.isFinite(adc)) return 0;
+  return clamp(adc, 0, 1023) * (500 / 1023);
+};
 const estimatedPpm = (value) => {
   const adc = Number(value);
   if (!Number.isFinite(adc)) return 0;
@@ -51,8 +56,10 @@ function displayReading(rd, range) {
   if (MQ_SENSORS.has(rd.sensor) && String(rd.unit).toUpperCase() === 'ADC') {
     const raw = Number(rd.value);
     const pct = responsePercent(raw);
-    return { ...rd, value: estimatedPpm(raw, range && range.min, range && range.max),
-      responsePercent: pct, status: responseStatus(rd.sensor, estimatedPpm(raw)), unit: 'Estimated PPM' };
+    const mq135 = rd.sensor === 'MQ-135';
+    const displayValue = mq135 ? experimentalAqiScore(raw) : estimatedPpm(raw);
+    return { ...rd, value: displayValue,
+      responsePercent: pct, status: responseStatus(rd.sensor, displayValue), unit: mq135 ? 'Experimental AQI Score' : 'Estimated PPM' };
   }
   return rd;
 }
@@ -71,11 +78,11 @@ function displayRow(row) {
     const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
     const min = row.min, max = row.max;
     return { ...row,
-      min: row.min == null ? null : estimatedPpm(row.min, min, max),
-      max: row.max == null ? null : estimatedPpm(row.max, min, max),
-      avg: row.avg == null ? null : estimatedPpm(row.avg, min, max),
-      unit: 'Estimated PPM',
-      status: responseStatus(row.sensor, estimatedPpm(row.avg ?? 0)) };
+      min: row.min == null ? null : (row.sensor === 'MQ-135' ? experimentalAqiScore(row.min) : estimatedPpm(row.min)),
+      max: row.max == null ? null : (row.sensor === 'MQ-135' ? experimentalAqiScore(row.max) : estimatedPpm(row.max)),
+      avg: row.avg == null ? null : (row.sensor === 'MQ-135' ? experimentalAqiScore(row.avg) : estimatedPpm(row.avg)),
+      unit: row.sensor === 'MQ-135' ? 'Experimental AQI Score' : 'Estimated PPM',
+      status: responseStatus(row.sensor, row.sensor === 'MQ-135' ? experimentalAqiScore(row.avg ?? 0) : estimatedPpm(row.avg ?? 0)) };
   }
   return row;
 }
@@ -95,7 +102,7 @@ function iqrFilter(readings) {
 }
 
 const statusFor = (sensor, v, airBaseline) => {
-  if (MQ_SENSORS.has(sensor)) return responseStatus(sensor, estimatedPpm(v));
+  if (MQ_SENSORS.has(sensor)) return responseStatus(sensor, sensor === 'MQ-135' ? experimentalAqiScore(v) : estimatedPpm(v));
   if (sensor === 'DHT11') return v < 18 ? 'Cool' : v <= 26 ? 'Comfortable' : v <= 32 ? 'Warm' : 'Hot';
   for (const [m, s] of (LIMITS[sensor] || [])) if (v <= m) return s;
   return LAST[sensor] || 'Unknown';
