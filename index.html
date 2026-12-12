@@ -370,10 +370,10 @@ function showResult(rd, text){
   const displayValue = rd ? (isMq135 ? (rd.unit === 'Experimental AQI Score' ? Number(rd.value) : raw * 500 / 1023)
     : (isMq5 || isMq7) ? (rd.unit === 'Experimental IQI Score' ? Number(rd.value) : 100 - raw * 100 / 1023)
     : (isMq && rd.unit !== 'Estimated PPM' && rd.unit !== 'Experimental IQI Score' ? raw * 3000 / 1023 : Number(rd.value))) : null;
-  const displayUnit = isMq135 ? 'Experimental AQI Score' : ((isMq5 || isMq7 || (rd && rd.sensor === 'MQ-8')) ? 'Experimental IQI Score' : (isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '')));
+  const displayUnit = isMq135 ? 'Experimental AQI Score' : ((isMq5 || isMq7 || (rd && rd.sensor === 'MQ-8')) ? 'Experimental Score' : (isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '')));
   const status = isMq135 || isMq5 ? responseBand(displayValue, rd.sensor) : (isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : ''));
   $('rVal').textContent = rd ? displayValue.toFixed(2) + ' ' + displayUnit : '--';
-  const label = isMq135 ? 'Experimental AQI-style score · ' : (isMq5 ? 'Experimental MQ-5 IQI · ' : (isMq7 ? 'Experimental MQ-7 IQI · ' : (rd && rd.sensor === 'MQ-8' ? 'Experimental MQ-8 Hydrogen IQI · ' : (isMq ? 'Experimental Estimated PPM display · ' : ''))));
+  const label = isMq135 ? 'Experimental AQI-style score · ' : (isMq5 ? 'Experimental MQ-5 score · ' : (isMq7 ? 'Experimental MQ-7 score · ' : (rd && rd.sensor === 'MQ-8' ? 'Experimental MQ-8 Hydrogen score · ' : (isMq ? 'Experimental Estimated PPM display · ' : ''))));
   $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '% RH (' + (Number(rd.humidity) < 30 ? 'Low' : Number(rd.humidity) <= 60 ? 'Comfortable' : Number(rd.humidity) <= 70 ? 'Moderate' : 'High') + ')' : '') : 'No reading available');
   $('result').style.background = status ? (SC[status] || '#64748b') : '#64748b';
 }
