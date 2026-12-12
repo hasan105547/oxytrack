@@ -113,63 +113,9 @@ button.ghost{box-shadow:none}
   <div class="sub">Select a location and sensor, then press Start.</div>
   <div class="warn" id="warn">Database is not connected — data is temporary.</div>
 
-  <div class="grid">
-    <div class="card">
-      <h2>Device Control</h2>
-      <div class="fields">
-        <div><label>Location</label><input id="deviceLoc" value="Lab Room 2" maxlength="80" placeholder="e.g. Lab Room 2"></div>
-        <div><label>Connected sensor</label><select id="deviceSensor">
-          <option value="MQ-135">MQ-135</option>
-          <option value="MQ-5">MQ-5 (LPG / Natural Gas)</option>
-          <option value="MQ-7">MQ-7 (CO-sensitive)</option>
-          <option value="MQ-8">MQ-8 (Hydrogen-sensitive)</option>
-          <option value="MH-Z19B">MH-Z19B (CO₂)</option>
-          <option value="DHT11">DHT11 (Temperature & Humidity)</option>
-        </select></div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        <button id="deviceStart">▶ Start</button>
-        <button id="deviceStop" class="stop">■ Stop</button>
-      </div>
-      <div class="msg" id="deviceStatus" aria-live="polite">ESP8266 control status loading…</div>
-      <input id="deviceName" value="OxyTrack" maxlength="40" style="display:none">
-      <button id="deviceSave" style="display:none">Save</button>
-      <button id="setBaseline" style="display:none">Set baseline</button>
-      <div id="baselineStatus" style="display:none"></div>
-      <details style="margin-top:14px">
-        <summary>Advanced: USB Serial / Manual test</summary>
-        <div class="fields" style="margin-top:10px">
-          <div><label>USB Serial Location</label><input id="loc" placeholder="e.g. Lab Room 2"></div>
-          <div><label>USB Serial Sensor</label><select id="sensor"></select></div>
-          <div class="two">
-            <div><label>Baud rate</label><input id="baud" type="number" value="115200"></div>
-            <div><label>Save every (sec)</label><input id="every" type="number" min="1" value="5"></div>
-          </div>
-          <div><label>Manual test value</label><input id="mval" type="number" step="any"></div>
-          <div id="mhumWrap" style="display:none"><label>Humidity (%)</label><input id="mhum" type="number" step="any"></div>
-          <button class="ghost" id="msave">Save test reading</button>
-          <button id="start" style="display:none">USB Start</button>
-          <button id="stop" class="stop" style="display:none">USB Stop</button>
-          <div class="msg" id="hint"></div>
-          <div class="msg" id="sStatus"></div>
-        </div>
-      </details>
-      <div id="h2ReferenceStatus" style="display:none"></div>
-      <button id="setH2Reference" style="display:none">Save reference</button>
-      <pre id="snip" style="display:none"></pre>
-    </div>
-
-    <div class="card" id="chartCard">
-      <h2>Latest reading</h2>
-      <div class="aqi" id="result" style="background:#64748b"><b id="rVal">--</b><span id="rCat">No reading available</span></div>
-      <h2 style="margin-top:18px" id="chartTitle">Sensor trend</h2><div class="msg">IQR-filtered trend chart · Hover points for sample details</div>
-      <svg id="chart" viewBox="0 0 400 150" width="100%" style="display:block"></svg>
-    </div>
-  </div>
-
-
-  <section class="card status-guide" id="statusGuide" aria-labelledby="statusGuideTitle">
-    <h2 id="statusGuideTitle">📘 Status &amp; Score Guide</h2>
+  <details class="card status-guide" id="statusGuide">
+    <summary class="status-guide-toggle"><h2 id="statusGuideTitle">📘 Status &amp; Score Guide</h2></summary>
+    <div class="status-guide-content">
     <p class="status-guide-intro">This guide explains the sensor statuses and scores used in OxyTrack. Each sensor uses a different scale, so scores and statuses should not be compared directly across sensors.</p>
     <div class="guide-grid">
       <article class="guide-panel">
@@ -250,7 +196,65 @@ button.ghost{box-shadow:none}
       </div>
     </details>
     <div class="guide-footnote"><b>Important:</b> The MQ-5, MQ-7 and MQ-8 scores, along with the MQ-135 score, are experimental ADC-based indices—not official AQI/IQI values, calibrated gas concentrations or safety certifications. MQ sensor statuses cannot confirm that an area is safe or hazardous. The MH-Z19B measures CO₂ only, not all forms of air pollution.</div>
-  </section>
+    </div>
+  </details>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Device Control</h2>
+      <div class="fields">
+        <div><label>Location</label><input id="deviceLoc" value="Lab Room 2" maxlength="80" placeholder="e.g. Lab Room 2"></div>
+        <div><label>Connected sensor</label><select id="deviceSensor">
+          <option value="MQ-135">MQ-135</option>
+          <option value="MQ-5">MQ-5 (LPG / Natural Gas)</option>
+          <option value="MQ-7">MQ-7 (CO-sensitive)</option>
+          <option value="MQ-8">MQ-8 (Hydrogen-sensitive)</option>
+          <option value="MH-Z19B">MH-Z19B (CO₂)</option>
+          <option value="DHT11">DHT11 (Temperature & Humidity)</option>
+        </select></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button id="deviceStart">▶ Start</button>
+        <button id="deviceStop" class="stop">■ Stop</button>
+      </div>
+      <div class="msg" id="deviceStatus" aria-live="polite">ESP8266 control status loading…</div>
+      <input id="deviceName" value="OxyTrack" maxlength="40" style="display:none">
+      <button id="deviceSave" style="display:none">Save</button>
+      <button id="setBaseline" style="display:none">Set baseline</button>
+      <div id="baselineStatus" style="display:none"></div>
+      <details style="margin-top:14px">
+        <summary>Advanced: USB Serial / Manual test</summary>
+        <div class="fields" style="margin-top:10px">
+          <div><label>USB Serial Location</label><input id="loc" placeholder="e.g. Lab Room 2"></div>
+          <div><label>USB Serial Sensor</label><select id="sensor"></select></div>
+          <div class="two">
+            <div><label>Baud rate</label><input id="baud" type="number" value="115200"></div>
+            <div><label>Save every (sec)</label><input id="every" type="number" min="1" value="5"></div>
+          </div>
+          <div><label>Manual test value</label><input id="mval" type="number" step="any"></div>
+          <div id="mhumWrap" style="display:none"><label>Humidity (%)</label><input id="mhum" type="number" step="any"></div>
+          <button class="ghost" id="msave">Save test reading</button>
+          <button id="start" style="display:none">USB Start</button>
+          <button id="stop" class="stop" style="display:none">USB Stop</button>
+          <div class="msg" id="hint"></div>
+          <div class="msg" id="sStatus"></div>
+        </div>
+      </details>
+      <div id="h2ReferenceStatus" style="display:none"></div>
+      <button id="setH2Reference" style="display:none">Save reference</button>
+      <pre id="snip" style="display:none"></pre>
+    </div>
+
+    <div class="card" id="chartCard">
+      <h2>Latest reading</h2>
+      <div class="aqi" id="result" style="background:#64748b"><b id="rVal">--</b><span id="rCat">No reading available</span></div>
+      <h2 style="margin-top:18px" id="chartTitle">Sensor trend</h2><div class="msg">IQR-filtered trend chart · Hover points for sample details</div>
+      <svg id="chart" viewBox="0 0 400 150" width="100%" style="display:block"></svg>
+    </div>
+  </div>
+
+
+
 
   <div class="card" style="display:none" id="mqStability">
     <h2>📈 MQ-135 Sensor Stability</h2>
