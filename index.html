@@ -182,8 +182,8 @@ button.ghost{box-shadow:none}
     </div>
     <div class="analysis-meta">
       <div><label>Collected samples</label><b id="analysisCount">0</b></div>
-      <div><label>Average Estimated PPM</label><b id="analysisAverage">—</b></div>
-      <div><label>Min / Max Estimated PPM</label><b id="analysisRange">—</b></div>
+      <div><label>Average Experimental AQI Score</label><b id="analysisAverage">—</b></div>
+      <div><label>Min / Max Experimental AQI Score</label><b id="analysisRange">—</b></div>
     </div>
     <div class="analysis-result" id="analysisFinal" aria-live="polite">Collection এখনো শুরু হয়নি।</div>
     <div class="baseline-note">এটি MQ-135-এর relative sensor response; official AQI, নির্দিষ্ট pollutant ppm বা medical-grade measurement নয়। Baseline ও threshold পরীক্ষামূলক।</div>
@@ -539,7 +539,7 @@ function renderAnalysis(){
   $('analysisCount').textContent = vals.length;
   const lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 100;
   const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
-  const estimate = v => hi <= lo ? 0.5 : 0.4 + Math.max(0, Math.min(1, (v-lo)/(hi-lo))) * 0.2;
+  const estimate = v => Math.max(0, Math.min(100, Number(v))) * 5;
   $('analysisAverage').textContent = vals.length ? estimate(avg).toFixed(3) : '—';
   $('analysisRange').textContent = vals.length ? estimate(lo).toFixed(3) + ' / ' + estimate(hi).toFixed(3) : '—';
 }
@@ -607,7 +607,7 @@ $('analysisFinish').onclick = () => {
   const status = responseBand(avgAqiScore, 'MQ-135');
   const color = SC[status] || '#64748b';
   const lo = Math.min(...vals), hi = Math.max(...vals);
-  $('analysisFinal').innerHTML = '<strong style="color:' + color + '">' + esc(status) + '</strong><div class="msg">Final result from ' + vals.length + ' sample(s) · Average Estimated PPM display index: ' + avgEstimatedPpm.toFixed(1) + ' · Not calibrated gas concentration or official AQI.</div>';
+  $('analysisFinal').innerHTML = '<strong style="color:' + color + '">' + esc(status) + '</strong><div class="msg">Final result from ' + vals.length + ' sample(s) · Experimental AQI-style score: ' + avgAqiScore.toFixed(1) + ' / 500 · Not official AQI.</div>';
 };
 setInterval(pollAnalysis, 2000);
 
