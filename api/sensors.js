@@ -96,6 +96,7 @@ function iqrFilter(readings) {
 
 const statusFor = (sensor, v, airBaseline) => {
   if (MQ_SENSORS.has(sensor)) return responseStatus(sensor, estimatedPpm(v));
+  if (sensor === 'DHT11') return v < 18 ? 'Cool' : v <= 26 ? 'Comfortable' : v <= 32 ? 'Warm' : 'Hot';
   for (const [m, s] of (LIMITS[sensor] || [])) if (v <= m) return s;
   return LAST[sensor] || 'Unknown';
 };
