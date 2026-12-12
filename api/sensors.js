@@ -34,10 +34,11 @@ const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
 // These are experimental relative-response bands based on normalized ADC,
 // not calibrated gas concentrations or verified environmental safety levels.
 const mq5IqiScore = (adc) => 100 - clamp(Number(adc), 0, 1023) * (100 / 1023);
+const mq7IqiScore = (adc) => 100 - clamp(Number(adc), 0, 1023) * (100 / 1023);
 const responseStatus = (sensor, estimated) => {
   const p = Math.max(0, Number(estimated) || 0);
   if (sensor === 'MQ-135') return p <= 50 ? 'Good' : p <= 100 ? 'Moderate' : p <= 150 ? 'Caution' : p <= 200 ? 'Unhealthy' : p <= 300 ? 'Very Unhealthy' : 'Extremely Unhealthy';
-  if (sensor === 'MQ-5') return p >= 80 ? 'Good' : p >= 60 ? 'Moderate' : p >= 40 ? 'Poor' : p >= 20 ? 'Very Poor' : 'Critical';
+  if (sensor === 'MQ-5' || sensor === 'MQ-7') return p >= 80 ? 'Good' : p >= 60 ? 'Moderate' : p >= 40 ? 'Poor' : p >= 20 ? 'Very Poor' : 'Critical';
   if (sensor === 'MQ-7') return p <= 9 ? 'Low' : p <= 35 ? 'Moderate' : p <= 100 ? 'High' : p <= 200 ? 'Very High' : 'Extremely High';
   if (sensor === 'MQ-8') return p <= 100 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
   return 'Unknown';
@@ -59,10 +60,11 @@ function displayReading(rd, range) {
     const pct = responsePercent(raw);
     const mq135 = rd.sensor === 'MQ-135';
     const mq5 = rd.sensor === 'MQ-5';
-    const displayValue = mq135 ? experimentalAqiScore(raw) : mq5 ? mq5IqiScore(raw) : estimatedPpm(raw);
+    const mq7 = rd.sensor === 'MQ-7';
+    const displayValue = mq135 ? experimentalAqiScore(raw) : mq5 ? mq5IqiScore(raw) : mq7 ? mq7IqiScore(raw) : estimatedPpm(raw);
     return { ...rd, value: displayValue,
       responsePercent: pct, status: responseStatus(rd.sensor, displayValue),
-      unit: mq135 ? 'Experimental AQI Score' : mq5 ? 'Experimental IQI Score' : 'Estimated PPM' };
+      unit: mq135 ? 'Experimental AQI Score' : (mq5 || mq7) ? 'Experimental IQI Score' : 'Estimated PPM' };
   }
   return rd;
 }
@@ -78,14 +80,14 @@ function displayRow(row) {
   if (!row) return row;
   if (row.sensor === 'DHT11') row = { ...row, humidityStatus: humidityStatus(row.humidity) };
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
-    const convert = row.sensor === 'MQ-135' ? experimentalAqiScore : row.sensor === 'MQ-5' ? mq5IqiScore : estimatedPpm;
+    const convert = row.sensor === 'MQ-135' ? experimentalAqiScore : row.sensor === 'MQ-5' ? mq5IqiScore : row.sensor === 'MQ-7' ? mq7IqiScore : estimatedPpm;
     const min = row.min, max = row.max, avg = row.avg;
     const shownAvg = avg == null ? null : convert(avg);
     return { ...row,
       min: min == null ? null : convert(min),
       max: max == null ? null : convert(max),
       avg: shownAvg,
-      unit: row.sensor === 'MQ-135' ? 'Experimental AQI Score' : row.sensor === 'MQ-5' ? 'Experimental IQI Score' : 'Estimated PPM',
+      unit: row.sensor === 'MQ-135' ? 'Experimental AQI Score' : (row.sensor === 'MQ-5' || row.sensor === 'MQ-7') ? 'Experimental IQI Score' : 'Estimated PPM',
       status: responseStatus(row.sensor, shownAvg ?? 0) };
   }
   return row;
@@ -107,7 +109,7 @@ function iqrFilter(readings) {
 
 const statusFor = (sensor, v, airBaseline) => {
   if (MQ_SENSORS.has(sensor)) {
-    const shown = sensor === 'MQ-135' ? experimentalAqiScore(v) : sensor === 'MQ-5' ? mq5IqiScore(v) : estimatedPpm(v);
+    const shown = sensor === 'MQ-135' ? experimentalAqiScore(v) : sensor === 'MQ-5' ? mq5IqiScore(v) : sensor === 'MQ-7' ? mq7IqiScore(v) : estimatedPpm(v);
     return responseStatus(sensor, shown);
   }
   if (sensor === 'DHT11') return v < 18 ? 'Cool' : v <= 26 ? 'Comfortable' : v <= 32 ? 'Warm' : 'Hot';
