@@ -147,15 +147,15 @@ button.ghost{box-shadow:none}
   </div>
 
   <div class="card" style="display:none" id="mq135Metrics">
-    <h2>🌫️ MQ-135 Response Scale</h2>
-    <div class="msg">Experimental MQ response metrics; এটি gas concentration বা official AQI নয়।</div>
+    <h2>🌫️ MQ-135 Experimental AQI Score</h2>
+    <div class="msg">ADC থেকে proportional 0–500 score; এটি official AQI নয়।</div>
     <div class="analysis-meta">
-      <div><label>Estimated PPM</label><b id="mqRawAdc">—</b></div>
-      <div><label>Response Percentage</label><b id="mqGasResponse">—</b></div>
-      <div><label>Scale Value (0–100)</label><b id="mqAirScore">—</b></div>
+      <div><label>Experimental AQI Score</label><b id="mqRawAdc">—</b></div>
+      <div><label>ADC Response</label><b id="mqGasResponse">—</b></div>
+      <div><label>Score Range (0–500)</label><b id="mqAirScore">—</b></div>
       <div><label>Calibration status</label><b id="mqAirStatus">Waiting for reading</b></div>
     </div>
-    <div class="baseline-note">এই percentage raw sensor response-এর display scale; প্রকৃত gas percentage, AQI বা safety status নয়।</div>
+    <div class="baseline-note">এই score raw ADC-কে 0–500-এ proportional mapping করে; এটি official AQI বা safety measurement নয়।</div>
   </div>
 
   <div class="card" style="display:none" id="mq8Metrics">
@@ -241,11 +241,13 @@ $('sensor').onchange = onSensor; onSensor();
 /* ---------- result box ---------- */
 function showResult(rd, text){
   const isMq = rd && ['MQ-135','MQ-5','MQ-7','MQ-8'].includes(rd.sensor);
-  const displayValue = rd ? (isMq && rd.unit !== 'Estimated PPM' ? Math.max(0, Math.min(1023, Number(rd.value))) * 3000 / 1023 : Number(rd.value)) : null;
-  const displayUnit = isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : '');
-  const status = isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : '');
+  const isMq135 = rd && rd.sensor === 'MQ-135';
+  const alreadyScore = isMq135 && rd.unit === 'Experimental AQI Score';
+  const displayValue = rd ? (isMq135 ? (alreadyScore ? Number(rd.value) : Math.max(0, Math.min(1023, Number(rd.value))) * 500 / 1023) : (isMq && rd.unit !== 'Estimated PPM' ? Math.max(0, Math.min(1023, Number(rd.value))) * 3000 / 1023 : Number(rd.value))) : null;
+  const displayUnit = isMq135 ? 'Experimental AQI Score' : (isMq ? 'Estimated PPM' : (rd ? (rd.unit || '') : ''));
+  const status = isMq135 ? responseBand(displayValue, 'MQ-135') : (isMq ? responseBand(displayValue, rd.sensor) : (rd ? rd.status : ''));
   $('rVal').textContent = rd ? displayValue.toFixed(2) + ' ' + displayUnit : '--';
-  const label = isMq ? 'Experimental Estimated PPM display · ' : '';
+  const label = isMq135 ? 'Experimental AQI-style score · ' : (isMq ? 'Experimental Estimated PPM display · ' : '');
   $('rCat').textContent = text || (rd ? label + (status || 'Reading') + ' · ' + rd.sensor + ' @ ' + rd.location + (rd.humidity != null ? ' · ' + rd.humidity + '% RH (' + (Number(rd.humidity) < 30 ? 'Low' : Number(rd.humidity) <= 60 ? 'Comfortable' : Number(rd.humidity) <= 70 ? 'Moderate' : 'High') + ')' : '') : 'Kono reading nai');
   $('result').style.background = status ? (SC[status] || '#64748b') : '#64748b';
 }
@@ -255,8 +257,8 @@ let h2Baseline = null;
 function adcResponsePercent(adc){
   return Math.max(0, Math.min(1023, Number(adc))) * 100 / 1023;
 }
-function responseBand(estimatedPpm, sensor){
-  const p = Math.max(0, Number(estimatedPpm) || 0);
+function responseBand(displayValue, sensor){
+  const p = Math.max(0, Number(displayValue) || 0);
   if(sensor === 'MQ-135') return p <= 50 ? 'Good' : p <= 100 ? 'Moderate' : p <= 150 ? 'Caution' : p <= 200 ? 'Unhealthy' : p <= 300 ? 'Very Unhealthy' : 'Extremely Unhealthy';
   if(sensor === 'MQ-5') return p <= 200 ? 'Low Response' : p <= 500 ? 'Moderate Response' : p <= 1000 ? 'High Response' : p <= 2000 ? 'Very High Response' : 'Extremely High Response';
   if(sensor === 'MQ-7') return p <= 9 ? 'Low' : p <= 35 ? 'Moderate' : p <= 100 ? 'High' : p <= 200 ? 'Very High' : 'Extremely High';
@@ -290,9 +292,9 @@ function renderMq135Metrics(){
   }
   const estimated = Number(rd.value);
   const pct = Number(rd.responsePercent ?? 0);
-  $('mqRawAdc').textContent = estimated.toFixed(3) + ' Estimated PPM';
+  $('mqRawAdc').textContent = estimated.toFixed(2) + ' Experimental AQI Score';
   $('mqGasResponse').textContent = pct.toFixed(1) + '%';
-  $('mqAirScore').textContent = Math.round(pct) + ' / 100';
+  $('mqAirScore').textContent = estimated.toFixed(2) + ' / 500';
   $('mqAirStatus').textContent = responseBand(estimated, 'MQ-135');
 }
 function renderStability(){
@@ -601,8 +603,8 @@ $('analysisFinish').onclick = () => {
     return;
   }
   const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
-  const avgEstimatedPpm = avg * 30;
-  const status = responseBand(avgEstimatedPpm, 'MQ-135');
+  const avgAqiScore = avg * 5;
+  const status = responseBand(avgAqiScore, 'MQ-135');
   const color = SC[status] || '#64748b';
   const lo = Math.min(...vals), hi = Math.max(...vals);
   $('analysisFinal').innerHTML = '<strong style="color:' + color + '">' + esc(status) + '</strong><div class="msg">Final result from ' + vals.length + ' sample(s) · Average Estimated PPM display index: ' + avgEstimatedPpm.toFixed(1) + ' · Not calibrated gas concentration or official AQI.</div>';
