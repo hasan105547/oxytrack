@@ -213,7 +213,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'
 const SC = {'Baseline needed':'#64748b',Healthy:'#16a34a',Excellent:'#16a34a',Good:'#15803d',Normal:'#15803d',Low:'#16a34a','Low Response':'#16a34a',Comfortable:'#16a34a',Cool:'#2563eb',Moderate:'#a16207','Moderate Response':'#a16207',Caution:'#a16207',High:'#ea580c','High Response':'#ea580c','Very High':'#dc2626','Very High Response':'#dc2626',Poor:'#c2410c',Warm:'#c2410c',Hot:'#dc2626',Unhealthy:'#dc2626','Very Unhealthy':'#7f1d1d','Extremely Unhealthy':'#450a0a','Extremely High':'#7f1d1d','Extremely High Response':'#7f1d1d','Very Poor':'#7f1d1d',Critical:'#7f1d1d','High Hydrogen Response':'#dc2626',Hazardous:'#7f1d1d'};
 const SENSORS = [
   {id:'MQ-135', label:'MQ-135', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
-  {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'Experimental IQI score (0–100)'}
+  {id:'MQ-5', label:'MQ-5 (LPG / Natural Gas)', unit:'ADC', preheat:180, measures:'Experimental IQI score (0–100)'},
   {id:'MQ-7', label:'MQ-7 (CO-sensitive)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
   {id:'MQ-8', label:'MQ-8 (Hydrogen-sensitive)', unit:'ADC', preheat:180, measures:'Estimated PPM display'},
   {id:'MH-Z19B', label:'MH-Z19B (NDIR CO₂)', unit:'ppm', preheat:180, measures:'CO₂ (NDIR)'},
