@@ -26,8 +26,8 @@ const LIMITS = {
 };
 const LAST = { 'MH-Z19B': 'Very Poor', 'DHT11': 'Hot' };
 
-// Restore the earlier linear ADC-to-Estimated-PPM display scale.
-// This is a display estimate (0..1000), NOT calibrated gas concentration.
+// Linear ADC-to-Estimated-PPM display scale (0..3000) so every configured display band can be reached.
+// This is an experimental display index, NOT calibrated gas concentration.
 const MQ_SENSORS = new Set(['MQ-135', 'MQ-5', 'MQ-7', 'MQ-8']);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const responsePercent = (adc) => clamp(Number(adc), 0, 1023) * 100 / 1023;
@@ -44,7 +44,7 @@ const responseStatus = (sensor, estimated) => {
 const estimatedPpm = (value) => {
   const adc = Number(value);
   if (!Number.isFinite(adc)) return 0;
-  return clamp(adc, 0, 1023) * (1000 / 1023);
+  return clamp(adc, 0, 1023) * (3000 / 1023);
 };
 function displayReading(rd, range) {
   if (!rd) return rd;
@@ -56,8 +56,17 @@ function displayReading(rd, range) {
   }
   return rd;
 }
+function humidityStatus(value) {
+  const h = Number(value);
+  if (!Number.isFinite(h)) return null;
+  if (h < 30) return 'Low';
+  if (h <= 60) return 'Comfortable';
+  if (h <= 70) return 'Moderate';
+  return 'High';
+}
 function displayRow(row) {
   if (!row) return row;
+  if (row.sensor === 'DHT11') row = { ...row, humidityStatus: humidityStatus(row.humidity) };
   if (MQ_SENSORS.has(row.sensor) && String(row.unit).toUpperCase() === 'ADC') {
     const avgResponsePercent = row.avg == null ? null : responsePercent(row.avg);
     const min = row.min, max = row.max;
